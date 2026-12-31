@@ -104,6 +104,7 @@
       <button data-speed="2" class="spd">⏩ 2×</button>
       <button data-speed="4" class="spd">🚀 4×</button>
       <button id="btnNextGen">🧬 Next generation</button>
+      <button id="btnTrain">⏩ Train ×5 gens</button>
       <button id="btnHuman">🕹 Human control</button>
       <button id="btnCustomer">🧍+ Customer</button>
       <button id="btnSound">🔊 Sound on</button>
@@ -114,7 +115,7 @@
       <b style="color:#ffc300">Job pipeline:</b> 1️⃣ GRILL (left) → 2️⃣ FRYER (right) → 3️⃣ COUNTER (middle) = 💵 paid!
       The glowing beacon shows where the watched worker must go next.<br>
       <b style="color:#2ec4b6">Human mode:</b> take over the watched ragdoll (click red or blue in the 3D scene to pick who you watch/drive) — <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> walk,
-      <kbd>W</kbd>/<kbd>Space</kbd> hop, <kbd>S</kbd> crouch. Can you beat the AI?
+      <kbd>W</kbd>/<kbd>Space</kbd> hop, <kbd>S</kbd> crouch. Can you beat the AI?<br><b style="color:#ffc300">Training camp:</b> 16 mutant brains are secretly tested every shift and the best take over — and <b>⏩ Train ×5</b> fast-forwards 5 generations instantly. Smooth movement pays: delivering standing tall earns a style bonus!
     </p>
   </section>
 
@@ -448,9 +449,14 @@ function updateFitnessAndJob(a){
   // posture rewards / penalties
   const headAbove = p.pelvis.y - p.head.y;
   const onFeet = p.footF.contact || p.footB.contact;
-  if(headAbove > 25 && onFeet) a.fitness += 0.12;
+  if(headAbove > 25 && onFeet) a.fitness += 0.18;   // upright on feet: good movement pays
   if(headAbove < -5) a.fitness -= 0.25;          // upside down
   if(p.head.contact && headAbove < 10) a.fitness -= 0.3; // faceplant
+  // movement-quality shaping: getting the job done still matters most, but
+  // tumbling and face-sliding cost points, so smooth movement wins out
+  const angVel = Math.abs((p.chest.x-p.chest.px)-(p.pelvis.x-p.pelvis.px));
+  if(angVel>2.2) a.fitness -= (angVel-2.2)*0.05;
+  if(p.head.contact && Math.abs(p.pelvis.x-p.pelvis.px)>1.6) a.fitness -= 0.18; // face-sliding
 
   const st = STATIONS[a.stage];
   const inZone = Math.abs(p.pelvis.x - st.x) < (a.stage===2 ? 95 : 75) && p.pelvis.y > FLOOR-120;
@@ -510,19 +516,22 @@ function retargetQueue(){
   }
 }
 function serveCustomer(a){
-  const c = customers.find(c=>c.state==='wait' || c.state==='enter');
+  const c = simSilent ? null : customers.find(c=>c.state==='wait' || c.state==='enter');
   a.stage = 0; a.work = 0; a.hasBurger = false; a.hasFries = false; a.lastDist = Infinity;
   a.fitness += 500; a.served++;
+  const smooth = (a.p.pelvis.y-a.p.head.y)>35 && (a.p.footF.contact||a.p.footB.contact);
+  if(smooth) a.fitness += 150; // style bonus: delivered standing tall, not face-sliding
+  if(simSilent) return;
   servedThisGen++; servedAll++; money += 12;
   if(c){
     money += (c.price-12);
     c.state = 'eat'; c.t = 0;
     floatText(712, FLOOR-190, '💵 +$'+c.price, '#7bd88a', 185);
     burst(c.x, FLOOR-120, '#ff8fa3', 12, 185);
-    logMsg('<b>'+a.name+'</b> served a customer! <b>+$'+c.price+'</b> 💵');
+    logMsg('<b>'+a.name+'</b> served a customer! <b>+$'+c.price+'</b> 💵'+(smooth?' ✨ smooth delivery!':''));
   } else {
     floatText(a.p.pelvis.x, a.p.pelvis.y-95, '💵 +$12', '#7bd88a', a.laneZ);
-    logMsg('<b>'+a.name+'</b> delivered an order! <b>+$12</b> 💵');
+    logMsg('<b>'+a.name+'</b> delivered an order! <b>+$12</b> 💵'+(smooth?' ✨ smooth delivery!':''));
   }
   sfx('serve');
   retargetQueue();
@@ -555,18 +564,21 @@ function updateCustomers(){
 /* ---------------- Particles & floating text ---------------- */
 let particles = [], floaters = [];
 function burst(x,y,color,n,z){
+  if(simSilent) return;
   z = (z==null?430:z);
   for(let i=0;i<n;i++) particles.push({x,y,z,vx:rnd(-2.4,2.4),vy:rnd(-3.4,-0.4),life:rnd(24,44),max:44,color,size:rnd(2.5,5),type:'dot'});
 }
 function spawnDust(x,y,n,z){
+  if(simSilent) return;
   z = (z==null?430:z);
   for(let i=0;i<n;i++) particles.push({x:x+rnd(-8,8),y,z,vx:rnd(-1.2,1.2),vy:rnd(-1.4,-0.2),life:rnd(16,30),max:30,color:'#dcc8aa',size:rnd(3,6),type:'dot'});
 }
 function spawnSteam(x,y,z){
+  if(simSilent) return;
   z = (z==null?520:z);
   particles.push({x,y,z,vx:rnd(-0.3,0.3),vy:rnd(-1.2,-0.6),life:rnd(30,55),max:55,color:'#ffffff',size:rnd(4,9),type:'steam'});
 }
-function floatText(x,y,text,color,z){ floaters.push({x,y,z:(z==null?430:z),text,color,life:85}); }
+function floatText(x,y,text,color,z){ if(simSilent) return; floaters.push({x,y,z:(z==null?430:z),text,color,life:85}); }
 function updateParticles(){
   for(const pt of particles){ pt.x+=pt.vx; pt.y+=pt.vy; if(pt.type==='steam'){pt.vy-=0.012; pt.size+=0.06;} else pt.vy+=0.06; pt.life--; }
   particles = particles.filter(p=>p.life>0);
@@ -588,6 +600,7 @@ function tone(freq, t0, dur, type, vol){
   o.connect(g); g.connect(audioCtx.destination); o.start(s); o.stop(s+dur+0.02);
 }
 function sfx(kind){
+  if(simSilent) return;
   if(!soundOn) return; ensureAudio(); if(!audioCtx) return;
   if(kind==='pickup'){ tone(660,0,0.12,'triangle',0.09); tone(990,0.07,0.16,'triangle',0.09); }
   else if(kind==='serve'){ tone(880,0,0.1,'square',0.05); tone(1174,0.08,0.12,'square',0.05); tone(1568,0.16,0.22,'square',0.05); }
@@ -604,6 +617,11 @@ let bestEverFitness = 0, bestEverGen = 0, savedFlag = false;
 let history = [];
 let milestone = {burger:false, fries:false, serve:false};
 let tickCount = 0;
+let simSilent = false;              // true while training-camp brains are evaluated off-screen
+let backgroundTournamentEnabled = true;
+let suppressTournament = false;     // during instant fast-train
+let trainingFast = false;
+let tourney = null;                 // training-camp state (see startTourney)
 let speed = 1, paused = false;
 let followedIdx = 0; // watched worker (brain viz + human mode); click a worker to change
 let humanMode = false;
@@ -628,6 +646,50 @@ function leaderAgent(){
   for(const a of agents) if(a.fitness > best.fitness) best = a;
   return best;
 }
+/* ---- Training camp: silently test mutant brains off-screen so the two
+   visible workers improve ~16x faster than one-mutant-per-gen breeding ---- */
+function startTourney(sorted){
+  if(!backgroundTournamentEnabled || suppressTournament) return;
+  const best=sorted[0], second=sorted[1]||sorted[0];
+  const cands=[];
+  const sigmas=[0.07,0.12,0.18,0.28,0.45,0.7];
+  for(let i=0;i<16;i++){
+    const parent=(i%4===3)?second.brain:best.brain;
+    let child=(i%4===1 && second!==best)?crossover(best.brain,second.brain):cloneBrain(parent);
+    child=mutateBrain(child, sigmas[i%sigmas.length]*(i%5===4?1.6:1));
+    cands.push({brain:child, slot:best.id, score:-Infinity, ticks:0, agent:null});
+  }
+  tourney={
+    cands, idx:0, done:false,
+    win:{brain:cloneBrain(best.brain), score:best.fitness, slot:best.id},
+    run:{brain:cloneBrain(second.brain), score:second.fitness, slot:second.id},
+  };
+}
+function processTourney(budget){
+  if(!tourney || tourney.done) return;
+  simSilent=true;
+  let used=0;
+  while(used<budget && tourney.idx<tourney.cands.length){
+    const cand=tourney.cands[tourney.idx];
+    if(!cand.agent) cand.agent=createAgent(cand.brain, cand.slot, spawnPositions()[cand.slot]);
+    const a=cand.agent;
+    a.localTick++;
+    const inp=computeInputs(a); a.lastInputs=inp;
+    const r=evalBrain(a.brain, inp); a.lastOutputs=r.output; a.lastHidden=r.hidden;
+    applyMuscles(a, r.output);
+    stepRagdollPhysics(a);
+    updateFitnessAndJob(a);
+    cand.ticks++; used++;
+    if(cand.ticks>=GEN_TICKS){
+      cand.score=a.fitness;
+      if(cand.score>tourney.win.score){ tourney.run=tourney.win; tourney.win={brain:cand.brain, score:cand.score, slot:cand.slot}; }
+      else if(cand.score>tourney.run.score){ tourney.run={brain:cand.brain, score:cand.score, slot:cand.slot}; }
+      tourney.idx++;
+    }
+  }
+  simSilent=false;
+  if(tourney.idx>=tourney.cands.length) tourney.done=true;
+}
 function endGeneration(reason){
   const sorted = [...agents].sort((a,b)=>b.fitness-a.fitness);
   const best = sorted[0];
@@ -638,29 +700,47 @@ function endGeneration(reason){
   }
   gen++;
   const sigma = Math.max(0.07, 0.38*Math.pow(0.9, gen-2));
-  // Elites keep their winning slot: same spawn + same local clock = same
-  // deterministic life, so best fitness can never fall off a cliff.
-  const brains = new Array(POP).fill(null);
-  brains[sorted[0].id] = cloneBrain(sorted[0].brain);
-  if(POP>3 && sorted[1]) brains[sorted[1].id] = cloneBrain(sorted[1].brain);
-  if(POP>3 && sorted[2]) brains[sorted[2].id] = cloneBrain(sorted[2].brain);
-  const parentPool = sorted.slice(0, Math.max(3, Math.floor(POP/2))).map(a=>a.brain);
-  const pickParent = ()=>parentPool[Math.floor(Math.random()*parentPool.length)];
-  let wildLeft = (POP>6?2:1); // "wild mutant" slots: big mutations hunt for breakthroughs
-  for(let i=0;i<POP;i++){
-    if(brains[i]) continue;
-    let child;
-    if(Math.random() < 0.45 && parentPool.length>1) child = crossover(pickParent(), pickParent());
-    else child = cloneBrain(pickParent());
-    let s;
-    if(POP<=3) s = sigma*(Math.random()<0.3 ? 3 : 1.3); // tiny crew: gentle steps, occasional wild jump
-    else { s = wildLeft>0 ? sigma*3 : sigma; if(wildLeft>0) wildLeft--; }
-    brains[i] = mutateBrain(child, s);
+  let brains;
+  if(backgroundTournamentEnabled && !suppressTournament && POP<=3 && tourney && tourney.done){
+    // training-camp winner + runner-up take over the two visible slots —
+    // unless the live champion from this generation scored even higher
+    brains = new Array(POP).fill(null);
+    if(best.fitness > tourney.win.score){
+      brains[best.id] = cloneBrain(best.brain);
+      if(POP>1) brains[best.id===0?1:0] = cloneBrain(tourney.win.brain);
+      logMsg('🏕️ Training camp best <b>'+Math.round(tourney.win.score)+'</b> didn\'t beat live champion <b>'+Math.round(best.fitness)+'</b> — champion stays, camp winner is the challenger.');
+    } else {
+      brains[tourney.win.slot] = cloneBrain(tourney.win.brain);
+      if(POP>1) brains[tourney.win.slot===0?1:0] = cloneBrain(tourney.run.brain);
+      logMsg('🏕️ Training camp tested 16 mutant brains — camp best <b>'+Math.round(tourney.win.score)+'</b> takes over (live best was '+Math.round(best.fitness)+')!');
+    }
+    tourney = null;
+  } else {
+    // Elites keep their winning slot: same spawn + same local clock = same
+    // deterministic life, so best fitness can never fall off a cliff.
+    brains = new Array(POP).fill(null);
+    brains[sorted[0].id] = cloneBrain(sorted[0].brain);
+    if(POP>3 && sorted[1]) brains[sorted[1].id] = cloneBrain(sorted[1].brain);
+    if(POP>3 && sorted[2]) brains[sorted[2].id] = cloneBrain(sorted[2].brain);
+    const parentPool = sorted.slice(0, Math.max(3, Math.floor(POP/2))).map(a=>a.brain);
+    const pickParent = ()=>parentPool[Math.floor(Math.random()*parentPool.length)];
+    let wildLeft = (POP>6?2:1); // "wild mutant" slots: big mutations hunt for breakthroughs
+    for(let i=0;i<POP;i++){
+      if(brains[i]) continue;
+      let child;
+      if(Math.random() < 0.45 && parentPool.length>1) child = crossover(pickParent(), pickParent());
+      else child = cloneBrain(pickParent());
+      let s;
+      if(POP<=3) s = sigma*(Math.random()<0.3 ? 3 : 1.3); // tiny crew: gentle steps, occasional wild jump
+      else { s = wildLeft>0 ? sigma*3 : sigma; if(wildLeft>0) wildLeft--; }
+      brains[i] = mutateBrain(child, s);
+    }
   }
   makeGeneration(brains);
   sfx('gen');
   logMsg('🧬 <span class="g">Generation '+gen+'</span> — previous best fitness <b>'+Math.round(best.fitness)+'</b> ('+best.name+'). Fresh ragdolls, smarter brains!');
   floatText(W/2, 150, '🧬 GENERATION '+gen, '#ffc300');
+  startTourney(sorted);
 }
 
 /* ---------------- Human control ---------------- */
@@ -730,6 +810,7 @@ function tick(){
   // ambient kitchen smoke
   if(Math.random()<0.14) spawnSteam(STATIONS[0].x+rnd(-60,60), FLOOR-84, 520);
   if(Math.random()<0.08) spawnSteam(STATIONS[1].x+rnd(-50,50), FLOOR-76, 520);
+  if(backgroundTournamentEnabled && !suppressTournament) processTourney(90);
   genTicksLeft--;
   if(genTicksLeft<=0){
     endGeneration();
@@ -1600,6 +1681,7 @@ function drawGraph(){
 const $ = id=>document.getElementById(id);
 const logEl = $('log');
 function logMsg(html){
+  if(simSilent) return;
   const li = document.createElement('li');
   li.innerHTML = '<span class="g">G'+gen+'</span> '+html;
   logEl.prepend(li);
@@ -1635,6 +1717,15 @@ document.querySelectorAll('.spd').forEach(btn=>{
   };
 });
 $('btnNextGen').onclick = ()=>{ endGeneration(); };
+$('btnTrain').onclick = ()=>{
+  if(trainingFast) return;
+  trainingFast=true; suppressTournament=true; tourney=null;
+  const targetGen=gen+5; let guard=0;
+  while(gen<targetGen && guard++<GEN_TICKS*7){ tick(); }
+  suppressTournament=false; trainingFast=false;
+  logMsg('⏩ Fast-trained 5 generations in a blink! The training camp resumes next shift.');
+  sfx('gen');
+};
 $('btnHuman').onclick = e=>{
   humanMode=!humanMode;
   e.target.classList.toggle('human-on',humanMode);
