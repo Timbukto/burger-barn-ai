@@ -62,6 +62,10 @@
   .mbar{height:9px;background:#0d0906;border:1px solid var(--line);border-radius:99px;overflow:hidden}
   .mbar>i{display:block;height:100%;width:50%;background:linear-gradient(90deg,var(--teal),var(--yellow))}
   .mval{text-align:right;color:var(--cream);font-variant-numeric:tabular-nums}
+  .scorerow{display:grid;grid-template-columns:14px 54px 24px 1fr 34px;gap:8px;align-items:center;margin:9px 0;font-size:14px}
+  .scorebar{height:12px}
+  .scorecount{text-align:right;color:var(--yellow);font-size:17px}
+  .crown{font-size:15px;text-align:center}
   #log{list-style:none;margin:4px 0 0;padding:0;max-height:196px;overflow:auto;font-size:12.5px}
   #log li{padding:6px 8px;border-bottom:1px solid #33261a;line-height:1.4;color:#e8dcc8}
   #log li b{color:var(--yellow)}
@@ -148,6 +152,12 @@
     <div class="panel">
       <h2>📈 <span>Best fitness per generation</span></h2>
       <canvas id="graph" class="viz" width="300" height="96"></canvas>
+    </div>
+
+    <div class="panel">
+      <h2>🏆 <span>Who served the most food?</span></h2>
+      <div id="scoreRows"></div>
+      <p style="margin-bottom:0">All-time customers served. 👑 = winning worker.</p>
     </div>
 
     <div class="panel">
@@ -528,6 +538,7 @@ function serveCustomer(a){
   if(smooth) a.fitness += 150; // style bonus: delivered standing tall, not face-sliding
   if(simSilent) return;
   servedThisGen++; servedAll++; money += 12;
+  servedBySlot[a.id] = (servedBySlot[a.id]||0)+1;
   if(c){
     money += (c.price-12);
     c.state = 'eat'; c.t = 0;
@@ -661,6 +672,7 @@ window.addEventListener('keydown', ensureAudio);
 /* ---------------- Game state ---------------- */
 let agents = [], gen = 1, genTicksLeft = GEN_TICKS;
 let money = 0, servedAll = 0, servedThisGen = 0;
+let servedBySlot = [0,0]; // all-time served per worker slot (red vs blue scoreboard)
 let bestEverFitness = 0, bestEverGen = 0, savedFlag = false;
 let history = [];
 let milestone = {burger:false, fries:false, serve:false};
@@ -988,7 +1000,7 @@ function drawLabelSprite(sp, text, bgColor){
   g.clearRect(0,0,256,72);
   g.fillStyle=bgColor; rr2(g,28,10,200,52,26); g.fill();
   g.strokeStyle='rgba(255,255,255,0.85)'; g.lineWidth=4; rr2(g,28,10,200,52,26); g.stroke();
-  g.fillStyle='#ffffff'; g.font='900 34px Arial'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillStyle='#ffffff'; g.font='900 30px Arial'; g.textAlign='center'; g.textBaseline='middle';
   g.fillText(text,128,38);
   sp.userData.tex.needsUpdate=true;
 }
@@ -1196,11 +1208,11 @@ function updateWorker(a){
     parts.friesG.visible=a.hasFries;
   }
   // name label (redraw on change)
-  const labelKey=a.name+'|'+a.stage+'|'+(isFollowed?1:0);
+  const labelKey=a.name+'|'+a.stage+'|'+(isFollowed?1:0)+'|'+(servedBySlot[a.id]||0);
   if(parts.label.userData.key!==labelKey){
     parts.label.userData.key=labelKey;
     const icon=a.stage===0?'🔥':a.stage===1?'🍟':'🍔➜';
-    drawLabelSprite(parts.label, a.name+' '+icon, isFollowed?(humanMode?'#0f766e':'#b45309'):'#20303c');
+    drawLabelSprite(parts.label, a.name+' '+icon+' 🍔'+(servedBySlot[a.id]||0), isFollowed?(humanMode?'#0f766e':'#b45309'):'#20303c');
   }
   parts.label.position.set(head.x, head.y+34, head.z);
 }
@@ -1643,6 +1655,34 @@ const muscleEls = [];
     muscleEls.push({fill,val});
   });
 })();
+/* ---- served-food scoreboard (who served the most) ---- */
+const scoreRows=[];
+(function buildScoreboard(){
+  const wrap=document.getElementById('scoreRows'); if(!wrap) return;
+  for(let i=0;i<POP;i++){
+    const row=document.createElement('div'); row.className='scorerow';
+    const dot=document.createElement('span'); dot.className='dot'; dot.style.background=TEAM[i%2].shirt;
+    const nm=document.createElement('b'); nm.textContent=NAMES[i%NAMES.length];
+    const crown=document.createElement('span'); crown.className='crown';
+    const bar=document.createElement('div'); bar.className='mbar scorebar';
+    const fill=document.createElement('i'); bar.appendChild(fill);
+    const count=document.createElement('b'); count.className='scorecount'; count.textContent='0';
+    row.appendChild(dot); row.appendChild(nm); row.appendChild(crown); row.appendChild(bar); row.appendChild(count);
+    wrap.appendChild(row);
+    scoreRows.push({fill,count,crown});
+  }
+})();
+function updateScoreboard(){
+  if(!scoreRows.length) return;
+  const counts=scoreRows.map((_,i)=>servedBySlot[i]||0);
+  const top=Math.max(1,...counts);
+  scoreRows.forEach((rw,i)=>{
+    rw.count.textContent=counts[i];
+    rw.fill.style.width=(counts[i]/top*100)+'%';
+    rw.fill.style.background=TEAM[i%2].shirt;
+    rw.crown.textContent=(counts[i]===top && counts[i]>0)?'👑':'';
+  });
+}
 function normColor(v){ // -1..1 -> shade
   const a = clamp(Math.abs(v),0,1);
   return a<0.15 ? '#3a2c1e' : (v>=0 ? 'rgba(255,195,0,'+(0.25+a*0.75)+')' : 'rgba(46,196,182,'+(0.25+a*0.75)+')');
@@ -1744,6 +1784,7 @@ function updateHUD(now){
   $('stTimer').textContent = Math.max(0,Math.ceil(genTicksLeft/60))+'s';
   $('stBestEver').textContent = bestEverFitness? Math.round(bestEverFitness)+' (G'+bestEverGen+')' : '—';
   $('stSaved').textContent = savedFlag ? 'yes 💾' : (loadChampion()?'previous ✓':'no');
+  updateScoreboard();
 }
 
 /* ---------------- Controls ---------------- */
@@ -1784,7 +1825,7 @@ $('btnSound').onclick = e=>{
 };
 $('btnReset').onclick = ()=>{
   clearChampion(); savedFlag=false; bestEverFitness=0; bestEverGen=0; history=[];
-  money=0; servedAll=0; gen=1; customers=[];
+  money=0; servedAll=0; servedBySlot=[0,0]; gen=1; customers=[];
   const brains = Array.from({length:POP},()=>randomBrain());
   makeGeneration(brains);
   spawnCustomer(); setTimeout(spawnCustomer,600); setTimeout(spawnCustomer,1400);
