@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#e63946">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Burger Barn AI — Ragdoll Workers Learn Fast Food">
-<meta property="og:description" content="Twelve 3D ragdoll workers with googly eyes learn from scratch: walking, grilling, frying and serving. Watch evolution teach them the job!">
+<meta property="og:description" content="Two naked 3D cube-headed workers learn from scratch: walking, grilling, frying and serving. Watch evolution slowly teach them the job!">
 <meta property="og:url" content="https://timbukto.github.io/burger-barn-ai/">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Burger Barn AI — Ragdoll Workers Learn Fast Food">
@@ -81,7 +81,7 @@
     <span class="badge">🧠 EVOLUTION SANDBOX</span>
     <h1>Burger Barn <span class="ai">AI</span></h1>
   </div>
-  <p class="sub">Two <b>3D</b> cube-headed workers — one <span style="color:#ff8fa3">red</span>, one <span style="color:#8ab4ff">blue</span>, googly eyes and all — start knowing <b>nothing</b>, not even how to stand. Each has a little neural-network
+  <p class="sub">Two <b>3D</b> cube-headed workers — one <span style="color:#ff8fa3">red</span>, one <span style="color:#8ab4ff">blue</span>, bald cube heads with googly eyes — start knowing <b>nothing</b>, not even how to stand. Each has a little neural-network
   brain wired to its muscles. Watch them flop, faceplant and slowly <b>learn to walk the floor</b>: grill the burger 🍔,
   fry the fries 🍟, deliver to the counter and earn money. The fittest brains breed the next generation.</p>
 </header>
@@ -115,7 +115,7 @@
       <b style="color:#ffc300">Job pipeline:</b> 1️⃣ GRILL (left) → 2️⃣ FRYER (right) → 3️⃣ COUNTER (middle) = 💵 paid!
       The glowing beacon shows where the watched worker must go next.<br>
       <b style="color:#2ec4b6">Human mode:</b> take over the watched ragdoll (click red or blue in the 3D scene to pick who you watch/drive) — <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> walk,
-      <kbd>W</kbd>/<kbd>Space</kbd> hop, <kbd>S</kbd> crouch. Can you beat the AI?<br><b style="color:#ffc300">Training camp:</b> 16 mutant brains are secretly tested every shift and the best take over — and <b>⏩ Train ×5</b> fast-forwards 5 generations instantly. Smooth movement pays: delivering standing tall earns a style bonus!
+      <kbd>W</kbd>/<kbd>Space</kbd> hop, <kbd>S</kbd> crouch. Can you beat the AI?<br>They start knowing <b>nothing</b> and get smart slowly — a few secretly-tested mutant brains each shift, one small step at a time. Smooth movement pays: delivering standing tall earns a style bonus!
     </p>
   </section>
 
@@ -618,7 +618,7 @@ let history = [];
 let milestone = {burger:false, fries:false, serve:false};
 let tickCount = 0;
 let simSilent = false;              // true while training-camp brains are evaluated off-screen
-let backgroundTournamentEnabled = true;
+let backgroundTournamentEnabled = true; // mini-camp only (3 candidates/shift for 2 workers): gradual, not instant
 let suppressTournament = false;     // during instant fast-train
 let trainingFast = false;
 let tourney = null;                 // training-camp state (see startTourney)
@@ -653,7 +653,8 @@ function startTourney(sorted){
   const best=sorted[0], second=sorted[1]||sorted[0];
   const cands=[];
   const sigmas=[0.07,0.12,0.18,0.28,0.45,0.7];
-  for(let i=0;i<16;i++){
+  const nCand=(POP<=3?3:16); // tiny crew: just 3 secret trials per shift = slow learning
+  for(let i=0;i<nCand;i++){
     const parent=(i%4===3)?second.brain:best.brain;
     let child=(i%4===1 && second!==best)?crossover(best.brain,second.brain):cloneBrain(parent);
     child=mutateBrain(child, sigmas[i%sigmas.length]*(i%5===4?1.6:1));
@@ -699,7 +700,7 @@ function endGeneration(reason){
     savedFlag = saveChampion(best.brain, Math.round(best.fitness), gen);
   }
   gen++;
-  const sigma = Math.max(0.07, 0.38*Math.pow(0.9, gen-2));
+  const sigma = Math.max(POP<=3?0.12:0.07, 0.38*Math.pow(0.9, gen-2)); // keep exploring for tiny crews
   let brains;
   if(backgroundTournamentEnabled && !suppressTournament && POP<=3 && tourney && tourney.done){
     // training-camp winner + runner-up take over the two visible slots —
@@ -712,7 +713,7 @@ function endGeneration(reason){
     } else {
       brains[tourney.win.slot] = cloneBrain(tourney.win.brain);
       if(POP>1) brains[tourney.win.slot===0?1:0] = cloneBrain(tourney.run.brain);
-      logMsg('🏕️ Training camp tested 16 mutant brains — camp best <b>'+Math.round(tourney.win.score)+'</b> takes over (live best was '+Math.round(best.fitness)+')!');
+      logMsg('🏕️ Training camp tested its mutant brains — camp best <b>'+Math.round(tourney.win.score)+'</b> takes over (live best was '+Math.round(best.fitness)+')!');
     }
     tourney = null;
   } else {
@@ -978,7 +979,7 @@ function buildCubeHead(headColor, opts){
   // ears
   boxMesh(4,9,9,shadeHex(headColor,0.82),g,-15,0,0);
   boxMesh(4,9,9,shadeHex(headColor,0.82),g,15,0,0);
-  // googly eyes: white ball + pupil ball that wobbles
+  // googly eyes (but no brows)
   const pupils=[];
   for(const sx of [-1,1]){
     const eg=new THREE.Group(); eg.position.set(sx*7.4,1.8,13.2); g.add(eg);
@@ -988,15 +989,11 @@ function buildCubeHead(headColor, opts){
     const hi=sphMesh(0.8,'#ffffff',eg,-0.7,0.9,5.1,{noCast:true});
     hi.castShadow=false;
   }
-  // brows
-  const browCol=opts.browColor||'#3a2a1a';
-  const browL=boxMesh(8,2,1.6,browCol,g,-7.4,8.4,13.6,{noCast:true});
-  const browR=boxMesh(8,2,1.6,browCol,g,7.4,8.4,13.6,{noCast:true});
   // cube nose
   boxMesh(3.4,3.4,3,shadeHex(headColor,0.8),g,0,-2.4,14.2,{noCast:true});
-  // no mouth — naked cube people just stare with googly eyes
+  // no mouth either
   // no hair, no cap — bald naked cube heads
-  return { group:g, head, pupilL:pupils[0], pupilR:pupils[1], browL, browR };
+  return { group:g, head, pupilL:pupils[0], pupilR:pupils[1] };
 }
 function updateGoogly(g, hvx, hvy, maxOff){
   g.vx += (-hvx*0.85 - g.x*0.20);
@@ -1007,6 +1004,7 @@ function updateGoogly(g, hvx, hvy, maxOff){
   if(m>maxOff && m>0){ g.x*=maxOff/m; g.y*=maxOff/m; }
 }
 function poseFace(face, googly, expr){
+  // eyes only: pupils wobble with head movement (no brows, no mouth)
   const maxO=1.9;
   for(const pup of [face.pupilL, face.pupilR]){
     let ox=googly.x*0.10, oy=-googly.y*0.10;
@@ -1014,11 +1012,6 @@ function poseFace(face, googly, expr){
     if(m>maxO && m>0){ ox*=maxO/m; oy*=maxO/m; }
     pup.position.set(ox,oy,3.1);
   }
-  if(expr==='angry' || expr==='focused'){ face.browL.rotation.z=-0.48; face.browR.rotation.z=0.48; face.browL.position.y=7.8; face.browR.position.y=7.8; }
-  else if(expr==='wow'){ face.browL.rotation.z=0.34; face.browR.rotation.z=-0.34; face.browL.position.y=9.4; face.browR.position.y=9.4; }
-  else if(expr==='happy'){ face.browL.rotation.z=0.10; face.browR.rotation.z=-0.10; face.browL.position.y=8.8; face.browR.position.y=8.8; }
-  else { face.browL.rotation.z=0; face.browR.rotation.z=0; face.browL.position.y=8.4; face.browR.position.y=8.4; }
-  // (no mouth)
 }
 const _m4 = null; // placeholder (matrices allocated in init)
 let _basisM=null, _xA=null, _yA=null, _zA=null;
@@ -1741,21 +1734,9 @@ window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()]=false; });
 
 /* ---------------- Init ---------------- */
 function init(){
-  const saved = loadChampion();
-  let brains;
-  if(saved){
-    brains = [cloneBrain(saved.brain), zeroBrain(), zeroBrain()].slice(0,POP);
-    while(brains.length<POP){
-      brains.push(Math.random()<0.6 ? mutateBrain(saved.brain, 0.3) : randomBrain());
-    }
-    bestEverFitness = saved.fitness; bestEverGen = saved.gen; savedFlag = true;
-    logMsg('💾 Loaded your <b>saved champion brain</b> (fitness '+saved.fitness+', gen '+saved.gen+') — its children start this shift smarter!');
-  } else {
-    brains = Array.from({length:POP},()=>randomBrain());
-    brains[0]=zeroBrain();
-    if(POP>2){ brains[1]=zeroBrain(); brains[2]=zeroBrain(); }
-    logMsg('🧠 Two cube-headed workers clocked in — one <b>random brain</b>, one with a basic <b>scoot reflex</b> (zero-signal brain). Nobody can stand yet…');
-  }
+  clearChampion(); // fresh start every load: any old saved smart brain is wiped
+  const brains = Array.from({length:POP},()=>randomBrain());
+  logMsg('🧠 Two cube-headed workers clocked in knowing <b>nothing at all</b> — purely random brains. Slowly, generation by generation, they will figure out standing, walking, then the job…');
   makeGeneration(brains);
   spawnCustomer(); setTimeout(spawnCustomer,700); setTimeout(spawnCustomer,1600);
   logMsg('🔥 Job: <b>GRILL → FRYER → COUNTER</b>. Reward points guide evolution. Watch the flailing turn into work!');
