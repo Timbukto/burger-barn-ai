@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Burger Barn AI — Ragdoll Workers Learn Fast Food (3D)</title>
-<meta name="description" content="Play Burger Barn AI free in your browser: twelve 3D ragdoll workers with neural-network brains learn to walk, grill burgers, fry fries and serve customers at a fast-food restaurant. Evolution makes them smarter every generation.">
+<meta name="description" content="Play Burger Barn AI free in your browser: two 3D cube-headed workers (one red, one blue) with neural-network brains learn to walk, grill burgers, fry fries and serve customers at a fast-food restaurant. Evolution makes them smarter every generation.">
 <meta name="keywords" content="ai game, ragdoll, evolution simulator, neural network game, fast food game, learn to walk ai, browser game">
 <meta name="author" content="Timbukto">
 <meta name="robots" content="index, follow">
@@ -93,7 +93,6 @@
       <span class="chip">🍔 Served <b id="hudServed">0</b></span>
       <span class="chip">🧬 Generation <b id="hudGen">1</b></span>
       <span class="chip">🏆 Best fitness <b id="hudFit">0</b></span>
-      <span class="chip" id="hudFollow">👀 Following <b>—</b></span>
       <div class="genbar" title="Time left in this generation"><i id="genBarFill"></i></div>
     </div>
 
@@ -105,7 +104,6 @@
       <button data-speed="2" class="spd">⏩ 2×</button>
       <button data-speed="4" class="spd">🚀 4×</button>
       <button id="btnNextGen">🧬 Next generation</button>
-      <button id="btnFollow" class="active">👀 Follow leader</button>
       <button id="btnHuman">🕹 Human control</button>
       <button id="btnCustomer">🧍+ Customer</button>
       <button id="btnSound">🔊 Sound on</button>
@@ -114,8 +112,8 @@
 
     <p class="hint">
       <b style="color:#ffc300">Job pipeline:</b> 1️⃣ GRILL (left) → 2️⃣ FRYER (right) → 3️⃣ COUNTER (middle) = 💵 paid!
-      The glowing beacon shows where the followed worker must go next.<br>
-      <b style="color:#2ec4b6">Human mode:</b> take over the followed ragdoll — <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> walk,
+      The glowing beacon shows where the watched worker must go next.<br>
+      <b style="color:#2ec4b6">Human mode:</b> take over the watched ragdoll (click red or blue in the 3D scene to pick who you watch/drive) — <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> walk,
       <kbd>W</kbd>/<kbd>Space</kbd> hop, <kbd>S</kbd> crouch. Can you beat the AI?
     </p>
   </section>
@@ -134,13 +132,13 @@
       <div class="legend">
         <span><span class="dot" style="background:#e63946"></span>Red team</span>
         <span><span class="dot" style="background:#2f6df6"></span>Blue team</span>
-        <span><span class="dot" style="background:#ffc300"></span>Followed worker</span>
+        <span><span class="dot" style="background:#ffc300"></span>Watched worker (click one!)</span>
         <span><span class="dot" style="background:#2ec4b6"></span>Your control</span>
       </div>
     </div>
 
     <div class="panel">
-      <h2>🧠 <span>Brain of followed worker</span></h2>
+      <h2>🧠 <span>Brain of watched worker</span></h2>
       <p style="margin-top:0">Sensors → hidden neurons → <b style="color:#fff3d6">muscle orders</b>. Bright = strong signal.</p>
       <canvas id="brainViz" class="viz" width="300" height="196"></canvas>
       <div class="muscles" id="muscleBars"></div>
@@ -607,7 +605,7 @@ let history = [];
 let milestone = {burger:false, fries:false, serve:false};
 let tickCount = 0;
 let speed = 1, paused = false;
-let autoFollow = true, followedIdx = 0;
+let followedIdx = 0; // watched worker (brain viz + human mode); click a worker to change
 let humanMode = false;
 const keys = {};
 let humanPhase = 0, hopHeld = false;
@@ -704,8 +702,7 @@ function humanOutputs(a){
 /* ---------------- Simulation tick ---------------- */
 function tick(){
   tickCount++;
-  // followed worker selection
-  if(autoFollow){ followedIdx = leaderAgent().id; }
+  // watched worker stays put until the player clicks the other worker
   const followed = agents[followedIdx];
   for(const a of agents){
     a.localTick++;
@@ -1010,11 +1007,7 @@ function buildWorker(a){
   const spr=new THREE.Sprite(sm); spr.scale.set(86,24,1); spr.position.set(0,44,0);
   spr.userData={canvas:lt.canvas, tex:lt.tex, key:''};
   g.add(spr); parts.label=spr;
-  // followed aura ring
-  const aura=new THREE.Mesh(new THREE.RingGeometry(44,54,42),
-    new THREE.MeshBasicMaterial({color:0xffc300,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
-  aura.rotation.x=-Math.PI/2; aura.position.y=2; aura.visible=false;
-  g.add(aura); parts.aura=aura;
+  g.userData.slot=a.id; // for click-to-watch picking
   return parts;
 }
 const workerPartsBySlot={};
@@ -1095,15 +1088,6 @@ function updateWorker(a){
     drawLabelSprite(parts.label, a.name+' '+icon, isFollowed?(humanMode?'#0f766e':'#b45309'):'#20303c');
   }
   parts.label.position.set(head.x, head.y+34, head.z);
-  // aura
-  parts.aura.visible=isFollowed;
-  if(isFollowed){
-    parts.aura.material.color.set(humanMode?0x2ec4b6:0xffc300);
-    parts.aura.position.set(-(p.pelvis.x-640), 2.5, z);
-    const pulse=1+Math.sin(tickCount*0.12)*0.07;
-    parts.aura.scale.set(pulse,pulse,1);
-    parts.aura.material.opacity=0.65+0.3*Math.sin(tickCount*0.12);
-  }
 }
 function projectSafe(v3d){
   const v=v3d.clone().sub(camera.position);
@@ -1426,7 +1410,7 @@ let orbitDrag=null;
 function attachOrbitControls(){
   canvas.style.cursor='grab';
   canvas.addEventListener('pointerdown', e=>{
-    orbitDrag={x:e.clientX,y:e.clientY};
+    orbitDrag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};
     canvas.setPointerCapture(e.pointerId);
     canvas.style.cursor='grabbing';
   });
@@ -1438,7 +1422,26 @@ function attachOrbitControls(){
     camOrbit.el=clamp(camOrbit.el+dy*0.004,0.06,1.15);
   });
   const endDrag=()=>{ orbitDrag=null; canvas.style.cursor='grab'; };
-  canvas.addEventListener('pointerup',endDrag);
+  canvas.addEventListener('pointerup', e=>{
+    const wasDrag = orbitDrag && Math.hypot(e.clientX-orbitDrag.sx, e.clientY-orbitDrag.sy) >= 6;
+    endDrag();
+    if(wasDrag || !threeReady) return;
+    // a click (not a camera drag): pick a worker to watch / drive
+    const rect=canvas.getBoundingClientRect();
+    const ndc=new THREE.Vector2(((e.clientX-rect.left)/rect.width)*2-1, -(((e.clientY-rect.top)/rect.height)*2-1));
+    const ray=new THREE.Raycaster();
+    ray.setFromCamera(ndc, camera);
+    const groups=Object.values(workerPartsBySlot).map(p=>p.group);
+    const hits=ray.intersectObjects(groups,true);
+    if(hits.length){
+      let o=hits[0].object, slot=null;
+      while(o){ if(o.userData && o.userData.slot!=null){ slot=o.userData.slot; break; } o=o.parent; }
+      if(slot!=null && slot!==followedIdx && agents[slot]){
+        followedIdx=slot;
+        logMsg('👀 Watching <b>'+agents[slot].name+'</b>'+(humanMode?' — you drive them now!':' — click the other worker to switch.'));
+      }
+    }
+  });
   canvas.addEventListener('pointercancel',endDrag);
   canvas.addEventListener('wheel', e=>{
     e.preventDefault();
@@ -1502,10 +1505,7 @@ function render(){
   updatePools();
   renderer.render(scene,camera);
 }
-function findFollowedIdx(){
-  if(autoFollow){ const l = leaderAgent(); return l?l.id:0; }
-  return followedIdx;
-}
+function findFollowedIdx(){ return followedIdx; }
 
 /* ---------------- Brain viz + graph ---------------- */
 const MUSCLE_LABELS = ['TORSO','HIP·F','KNEE·F','HIP·B','KNEE·B','SHLD·F','ELB·F','SHLD·B','ELB·B','PUSH'];
@@ -1614,7 +1614,6 @@ function updateHUD(now){
   $('hudGen').textContent = gen;
   $('hudFit').textContent = leader?Math.round(leader.fitness):0;
   const fa = agents[findFollowedIdx()];
-  $('hudFollow').innerHTML = '👀 Following <b>'+(fa?fa.name+' #' + (fa.id+1):'—')+'</b>'+(humanMode?' 🕹 YOU':'');
   $('genBarFill').style.width = clamp(genTicksLeft/GEN_TICKS*100,0,100)+'%';
   $('stGen').textContent = gen;
   $('stServedGen').textContent = servedThisGen;
@@ -1636,20 +1635,12 @@ document.querySelectorAll('.spd').forEach(btn=>{
   };
 });
 $('btnNextGen').onclick = ()=>{ endGeneration(); };
-$('btnFollow').onclick = e=>{
-  autoFollow=!autoFollow;
-  if(!autoFollow){ followedIdx = leaderAgent().id; }
-  e.target.classList.toggle('active',autoFollow);
-  logMsg(autoFollow?'👀 Camera locked to the <b>leader</b>.':'👀 Stuck with worker <b>'+agents[followedIdx].name+'</b> for this generation.');
-};
 $('btnHuman').onclick = e=>{
   humanMode=!humanMode;
   e.target.classList.toggle('human-on',humanMode);
   e.target.textContent = humanMode?'🕹 Human ON — you drive!':'🕹 Human control';
   if(humanMode){
-    autoFollow=false; $('btnFollow').classList.remove('active');
-    followedIdx = leaderAgent().id;
-    logMsg('🕹 <b>You</b> now control <b>'+agents[followedIdx].name+'</b>! <b>A/D</b> walk · <b>W/Space</b> hop · <b>S</b> crouch. Earn that 💵!');
+    logMsg('🕹 <b>You</b> now control <b>'+agents[followedIdx].name+'</b>! <b>A/D</b> walk · <b>W/Space</b> hop · <b>S</b> crouch. Click the other worker to drive them. Earn that 💵!');
   } else {
     logMsg('🤖 Brain back in charge of <b>'+agents[followedIdx].name+'</b>.');
   }
