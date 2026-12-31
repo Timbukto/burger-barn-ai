@@ -994,21 +994,9 @@ function buildCubeHead(headColor, opts){
   const browR=boxMesh(8,2,1.6,browCol,g,7.4,8.4,13.6,{noCast:true});
   // cube nose
   boxMesh(3.4,3.4,3,shadeHex(headColor,0.8),g,0,-2.4,14.2,{noCast:true});
-  // mouth: torus arc, rotated/scaled per expression
-  const mouth=new THREE.Mesh(new THREE.TorusGeometry(4.4,1.25,8,18,Math.PI), mat3('#7a3b22'));
-  mouth.position.set(0,-5.2,13.6); mouth.castShadow=false;
-  g.add(mouth);
-  if(opts.cap){
-    boxMesh(29.5,7,29.5,opts.cap,g,0,16,0);
-    boxMesh(23,3.5,14,opts.cap,g,0,13.5,19);
-    sphMesh(3,'#ffffff',g,0,20.5,0,{noCast:true});
-  } else {
-    const hc=opts.hair||'#3a2a1a';
-    boxMesh(28.5,7.5,28.5,hc,g,0,15.5,0);
-    boxMesh(28.5,17,5,hc,g,0,6,-12.5);
-    if(opts.bun) sphMesh(6,hc,g,0,21,-5);
-  }
-  return { group:g, head, pupilL:pupils[0], pupilR:pupils[1], browL, browR, mouth };
+  // no mouth — naked cube people just stare with googly eyes
+  // no hair, no cap — bald naked cube heads
+  return { group:g, head, pupilL:pupils[0], pupilR:pupils[1], browL, browR };
 }
 function updateGoogly(g, hvx, hvy, maxOff){
   g.vx += (-hvx*0.85 - g.x*0.20);
@@ -1030,11 +1018,7 @@ function poseFace(face, googly, expr){
   else if(expr==='wow'){ face.browL.rotation.z=0.34; face.browR.rotation.z=-0.34; face.browL.position.y=9.4; face.browR.position.y=9.4; }
   else if(expr==='happy'){ face.browL.rotation.z=0.10; face.browR.rotation.z=-0.10; face.browL.position.y=8.8; face.browR.position.y=8.8; }
   else { face.browL.rotation.z=0; face.browR.rotation.z=0; face.browL.position.y=8.4; face.browR.position.y=8.4; }
-  const mo=face.mouth;
-  if(expr==='happy'){ mo.rotation.z=Math.PI; mo.scale.set(1.15,1,1); mo.position.y=-5.0; }
-  else if(expr==='angry'){ mo.rotation.z=0; mo.scale.set(1.1,0.9,1); mo.position.y=-7.6; }
-  else if(expr==='wow'){ mo.rotation.z=Math.PI/2; mo.scale.set(0.55,1.15,1); mo.position.y=-6.2; }
-  else { mo.rotation.z=Math.PI; mo.scale.set(1.15,0.38,1); mo.position.y=-5.4; }
+  // (no mouth)
 }
 const _m4 = null; // placeholder (matrices allocated in init)
 let _basisM=null, _xA=null, _yA=null, _zA=null;
@@ -1053,23 +1037,22 @@ function buildWorker(a){
   const T=TEAM[a.team];
   const g=new THREE.Group(); scene.add(g);
   const parts={ group:g, agentRef:a };
-  const headCol=shadeHex(T.shirt,1.12);
-  const face=buildCubeHead(headCol,{cap:T.cap});
+  const headCol=T.shirt; // naked: whole body one solid team colour
+  const face=buildCubeHead(headCol,{hair:a.hair, browColor:a.hair});
   g.add(face.group);
   parts.face=face;
   parts.torso=limbMesh3(T.shirt,31,18); g.add(parts.torso);
-  parts.belt=new THREE.Mesh(unitBox, mat3(shadeHex(T.pants,0.7))); parts.belt.castShadow=true; g.add(parts.belt);
-  parts.hips=new THREE.Mesh(unitBox, mat3(T.pants)); parts.hips.castShadow=true; g.add(parts.hips);
+  parts.hips=new THREE.Mesh(unitBox, mat3(T.shirt)); parts.hips.castShadow=true; g.add(parts.hips);
   parts.upperArmF=limbMesh3(T.shirt,9.5); parts.upperArmB=limbMesh3(shadeHex(T.shirt,0.72),9.5);
   parts.foreF=limbMesh3(shadeHex(T.shirt,0.85),7.5); parts.foreB=limbMesh3(shadeHex(T.shirt,0.62),7.5);
-  parts.thighF=limbMesh3(T.pants,11.5); parts.thighB=limbMesh3(shadeHex(T.pants,0.75),11.5);
-  parts.shinF=limbMesh3(T.pants,9.5); parts.shinB=limbMesh3(shadeHex(T.pants,0.75),9.5);
+  parts.thighF=limbMesh3(T.shirt,11.5); parts.thighB=limbMesh3(shadeHex(T.shirt,0.72),11.5);
+  parts.shinF=limbMesh3(T.shirt,9.5); parts.shinB=limbMesh3(shadeHex(T.shirt,0.72),9.5);
   for(const k of ['upperArmF','upperArmB','foreF','foreB','thighF','thighB','shinF','shinB']) g.add(parts[k]);
-  parts.shoeF=boxMesh(10,7,17,'#22252a',g,0,0,0); parts.shoeB=boxMesh(10,7,17,'#1b1e24',g,0,0,0);
-  parts.hipBallF=sphMesh(7.5,T.pants,g,0,0,0); parts.hipBallB=sphMesh(7.5,shadeHex(T.pants,0.75),g,0,0,0);
+  parts.shoeF=boxMesh(10,7,17,shadeHex(T.shirt,0.55),g,0,0,0); parts.shoeB=boxMesh(10,7,17,shadeHex(T.shirt,0.45),g,0,0,0);
+  parts.hipBallF=sphMesh(7.5,T.shirt,g,0,0,0); parts.hipBallB=sphMesh(7.5,shadeHex(T.shirt,0.72),g,0,0,0);
   parts.shBallF=sphMesh(8,T.shirt,g,0,0,0); parts.shBallB=sphMesh(8,shadeHex(T.shirt,0.72),g,0,0,0);
   parts.elbowF=sphMesh(5.2,shadeHex(T.shirt,0.85),g,0,0,0); parts.elbowB=sphMesh(5.2,shadeHex(T.shirt,0.62),g,0,0,0);
-  parts.kneeF=sphMesh(6,T.pants,g,0,0,0); parts.kneeB=sphMesh(6,shadeHex(T.pants,0.75),g,0,0,0);
+  parts.kneeF=sphMesh(6,T.shirt,g,0,0,0); parts.kneeB=sphMesh(6,shadeHex(T.shirt,0.72),g,0,0,0);
   parts.handF=boxMesh(9.5,9.5,9.5,shadeHex(T.shirt,0.6),g,0,0,0);
   parts.handB=boxMesh(9.5,9.5,9.5,shadeHex(T.shirt,0.45),g,0,0,0);
   // serving tray with burger / fries
@@ -1112,9 +1095,6 @@ function updateWorker(a){
   parts.hips.position.copy(pelvis); parts.hips.quaternion.copy(parts.torso.quaternion);
   parts.hips.scale.set(27,19,20);
   _dir.subVectors(chest,pelvis).normalize();
-  parts.belt.position.copy(pelvis).addScaledVector(_dir,4);
-  parts.belt.quaternion.copy(parts.torso.quaternion);
-  parts.belt.scale.set(32,8,21);
   // limbs
   placeLimb(parts.thighF,hipF,kneeF); placeLimb(parts.shinF,kneeF,footF);
   placeLimb(parts.thighB,hipB,kneeB); placeLimb(parts.shinB,kneeB,footB);
@@ -1181,15 +1161,14 @@ const customerPartsById={};
 function buildCustomer(c){
   const g=new THREE.Group(); scene.add(g);
   const shirtCol=c.shirt;
-  const face=buildCubeHead(shadeHex(shirtCol,1.22),{hair:c.hair, bun:(c.id%3===2), browColor:c.hair});
+  const face=buildCubeHead(shirtCol,{hair:c.hair, bun:(c.id%3===2), browColor:c.hair});
   face.group.scale.setScalar(0.96);
   g.add(face.group);
   const parts={group:g, custRef:c, face};
   parts.torso=limbMesh3(shirtCol,29,17); g.add(parts.torso);
-  const legCol=['#2743a6','#c1272d','#24304d'][c.id%3];
-  parts.legL=limbMesh3(legCol,10); parts.legR=limbMesh3(shadeHex(legCol,0.8),10);
+  parts.legL=limbMesh3(shirtCol,10); parts.legR=limbMesh3(shadeHex(shirtCol,0.78),10);
   g.add(parts.legL); g.add(parts.legR);
-  parts.shoeL=boxMesh(10,7,17,'#22252a',g,0,0,0); parts.shoeR=boxMesh(10,7,17,'#22252a',g,0,0,0);
+  parts.shoeL=boxMesh(10,7,17,shadeHex(shirtCol,0.55),g,0,0,0); parts.shoeR=boxMesh(10,7,17,shadeHex(shirtCol,0.55),g,0,0,0);
   parts.armUpL=limbMesh3(shirtCol,8); parts.armUpR=limbMesh3(shadeHex(shirtCol,0.85),8);
   parts.armLoL=limbMesh3(shadeHex(shirtCol,0.9),6.5); parts.armLoR=limbMesh3(shadeHex(shirtCol,0.68),6.5);
   for(const k of ['armUpL','armUpR','armLoL','armLoR']) g.add(parts[k]);
