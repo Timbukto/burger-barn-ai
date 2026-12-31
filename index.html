@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Burger Barn AI — Ragdoll Workers Learn Fast Food</title>
+<style>
+  :root{
+    --bg:#17100c; --panel:#2a2019; --panel2:#211912; --line:#4a3828;
+    --red:#e63946; --red2:#ff5a47; --yellow:#ffc300; --cream:#fff3d6;
+    --teal:#2ec4b6; --muted:#c9b8a3; --green:#7bd88a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:radial-gradient(1000px 600px at 50% -100px,#3a2415,#17100c 70%);color:var(--cream);font-family:"Segoe UI",system-ui,Arial,sans-serif}
+  header{max-width:1520px;margin:0 auto;padding:18px 20px 6px;display:flex;flex-wrap:wrap;align-items:end;gap:14px}
+  h1{font-family:"Arial Black",Arial,sans-serif;font-size:clamp(26px,4vw,44px);letter-spacing:.5px;margin:0;line-height:1;text-transform:uppercase}
+  h1 .ai{color:var(--yellow);text-shadow:3px 3px 0 var(--red)}
+  .sub{color:var(--muted);max-width:640px;font-size:14.5px;line-height:1.45}
+  .badge{display:inline-block;background:var(--red);color:#fff;font-weight:800;font-size:11px;letter-spacing:1px;padding:4px 10px;border-radius:999px;margin-bottom:6px}
+  main{max-width:1520px;margin:0 auto;padding:12px 20px 28px;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+  .stage-card{background:linear-gradient(180deg,#32241a,#241910);border:2px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+  canvas#game{width:100%;height:auto;display:block;border-radius:10px;background:#f7e8c9;border:2px solid #120c08}
+  .hud{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+  .chip{background:#17100c;border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700}
+  .chip b{color:var(--yellow);font-size:15px}
+  .chip.money b{color:var(--green)}
+  .genbar{flex:1 1 160px;height:12px;background:#17100c;border:1px solid var(--line);border-radius:999px;overflow:hidden;align-self:center;min-width:140px}
+  .genbar>i{display:block;height:100%;background:linear-gradient(90deg,var(--yellow),var(--red2));width:100%}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  button{cursor:pointer;border:1px solid #6b4c2f;background:#3a2a1c;color:var(--cream);font-weight:800;font-size:13px;border-radius:10px;padding:9px 13px;transition:.12s}
+  button:hover{background:#4d3823;transform:translateY(-1px)}
+  button.active{background:var(--yellow);color:#241505;border-color:#ffe08a}
+  button.danger:hover{background:#7a2230}
+  button.human-on{background:var(--teal);color:#05332f;border-color:#8ff5ea}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:9px;line-height:1.5}
+  .hint kbd{background:#17100c;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--cream);font-family:inherit;font-weight:700}
+  aside{display:flex;flex-direction:column;gap:14px}
+  .panel{background:linear-gradient(180deg,var(--panel),var(--panel2));border:2px solid var(--line);border-radius:16px;padding:14px}
+  .panel h2{margin:0 0 4px;font-size:15px;letter-spacing:1px;text-transform:uppercase;color:var(--yellow)}
+  .panel h2 span{color:var(--cream)}
+  .panel p{margin:6px 0;color:var(--muted);font-size:13px;line-height:1.5}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{background:#17100c;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .stat small{display:block;color:var(--muted);font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;font-weight:700}
+  .stat b{font-size:19px;color:#fff}
+  canvas.viz{width:100%;height:auto;display:block;background:#17100c;border:1px solid var(--line);border-radius:10px}
+  .muscles{margin-top:10px;display:grid;grid-template-columns:64px 1fr 28px;gap:4px 8px;align-items:center;font-size:10.5px;font-weight:800;letter-spacing:.4px;color:var(--muted)}
+  .mbar{height:9px;background:#0d0906;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+  .mbar>i{display:block;height:100%;width:50%;background:linear-gradient(90deg,var(--teal),var(--yellow))}
+  .mval{text-align:right;color:var(--cream);font-variant-numeric:tabular-nums}
+  #log{list-style:none;margin:4px 0 0;padding:0;max-height:196px;overflow:auto;font-size:12.5px}
+  #log li{padding:6px 8px;border-bottom:1px solid #33261a;line-height:1.4;color:#e8dcc8}
+  #log li b{color:var(--yellow)}
+  #log li .g{color:var(--teal);font-weight:800}
+  details summary{cursor:pointer;font-weight:800;color:var(--yellow);font-size:13px}
+  ol.how{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.55}
+  ol.how b{color:var(--cream)}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-right:4px}
+  footer{max-width:1520px;margin:0 auto;padding:0 20px 26px;color:#8a7761;font-size:12.5px}
+  @media (max-width:1080px){ main{grid-template-columns:1fr} aside{flex-direction:row;flex-wrap:wrap} .panel{flex:1 1 300px} }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <span class="badge">🧠 EVOLUTION SANDBOX</span>
+    <h1>Burger Barn <span class="ai">AI</span></h1>
+  </div>
+  <p class="sub">Twelve ragdoll workers start knowing <b>nothing</b> — not even how to stand. Each has a little neural-network
+  brain wired to its muscles. Watch them flop, faceplant and slowly <b>learn to walk the floor</b>: grill the burger 🍔,
+  fry the fries 🍟, deliver to the counter and earn money. The fittest brains breed the next generation.</p>
+</header>
+
+<main>
+  <section class="stage-card">
+    <div class="hud">
+      <span class="chip money">💵 Earned <b id="hudMoney">$0</b></span>
+      <span class="chip">🍔 Served <b id="hudServed">0</b></span>
+      <span class="chip">🧬 Generation <b id="hudGen">1</b></span>
+      <span class="chip">🏆 Best fitness <b id="hudFit">0</b></span>
+      <span class="chip" id="hudFollow">👀 Following <b>—</b></span>
+      <div class="genbar" title="Time left in this generation"><i id="genBarFill"></i></div>
+    </div>
+
+    <canvas id="game" width="1280" height="720"></canvas>
+
+    <div class="controls">
+      <button id="btnPause">⏸ Pause</button>
+      <button data-speed="1" class="spd active">▶ 1×</button>
+      <button data-speed="2" class="spd">⏩ 2×</button>
+      <button data-speed="4" class="spd">🚀 4×</button>
+      <button id="btnNextGen">🧬 Next generation</button>
+      <button id="btnFollow" class="active">👀 Follow leader</button>
+      <button id="btnHuman">🕹 Human control</button>
+      <button id="btnCustomer">🧍+ Customer</button>
+      <button id="btnSound">🔊 Sound on</button>
+      <button id="btnReset" class="danger">↺ Reset evolution</button>
+    </div>
+
+    <p class="hint">
+      <b style="color:#ffc300">Job pipeline:</b> 1️⃣ GRILL (left) → 2️⃣ FRYER (right) → 3️⃣ COUNTER (middle) = 💵 paid!
+      The glowing beacon shows where the followed worker must go next.<br>
+      <b style="color:#2ec4b6">Human mode:</b> take over the followed ragdoll — <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> walk,
+      <kbd>W</kbd>/<kbd>Space</kbd> hop, <kbd>S</kbd> crouch. Can you beat the AI?
+    </p>
+  </section>
+
+  <aside>
+    <div class="panel">
+      <h2>📊 <span>Restaurant ops</span></h2>
+      <div class="stats">
+        <div class="stat"><small>Generation</small><b id="stGen">1</b></div>
+        <div class="stat"><small>Served this gen</small><b id="stServedGen">0</b></div>
+        <div class="stat"><small>All-time served</small><b id="stServedAll">0</b></div>
+        <div class="stat"><small>Gen ends in</small><b id="stTimer">45s</b></div>
+        <div class="stat"><small>Champion brain</small><b id="stBestEver">—</b></div>
+        <div class="stat"><small>Saved to disk</small><b id="stSaved">no</b></div>
+      </div>
+      <div class="legend">
+        <span><span class="dot" style="background:#ff5a47"></span>Staff ragdolls</span>
+        <span><span class="dot" style="background:#ffc300"></span>Followed worker</span>
+        <span><span class="dot" style="background:#2ec4b6"></span>Your control</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>🧠 <span>Brain of followed worker</span></h2>
+      <p style="margin-top:0">Sensors → hidden neurons → <b style="color:#fff3d6">muscle orders</b>. Bright = strong signal.</p>
+      <canvas id="brainViz" class="viz" width="300" height="196"></canvas>
+      <div class="muscles" id="muscleBars"></div>
+    </div>
+
+    <div class="panel">
+      <h2>📈 <span>Best fitness per generation</span></h2>
+      <canvas id="graph" class="viz" width="300" height="96"></canvas>
+    </div>
+
+    <div class="panel">
+      <h2>🗒 <span>Shift log</span></h2>
+      <ul id="log"></ul>
+    </div>
+
+    <div class="panel">
+      <details open>
+        <summary>How does the AI learn? 🤔</summary>
+        <ol class="how">
+          <li><b>Senses:</b> the brain sees the direction to its next station, its balance, speed and whether its feet touch the floor.</li>
+          <li><b>Muscles:</b> it orders 10 ragdoll joints — torso, hips, knees, shoulders, elbows — to pull toward target angles. Standing still is emergent!</li>
+          <li><b>Rewards:</b> moving toward the glowing station, staying upright, finishing the grill/fryer and serving a customer all pay out fitness points.</li>
+          <li><b>Evolution:</b> after 45 seconds the fittest brains are copied, crossed over and randomly mutated into the next generation. Flailing slowly becomes walking, then working.</li>
+        </ol>
+      </details>
+    </div>
+  </aside>
+</main>
+<footer>Burger Barn AI — a single-file ragdoll evolution toy. Best brain auto-saves in your browser (localStorage), so workers remember between visits unless you reset.</footer>
+
+<script>
+"use strict";
+/* ============================================================
+   BURGER BARN AI — ragdoll workers that learn with evolution
+   Verlet ragdoll + neural net brain + genetic algorithm
+   ============================================================ */
+const W = 1280, H = 720, FLOOR = 618;
+const GRAV = 0.5;
+const POP = 12;
+const GEN_TICKS = 45 * 60;          // 45 seconds per generation at 1x
+const IN = 16, HID = 12, OUT = 10;
+const STATIONS = [
+  { id:'grill',   name:'GRILL',   x:250,  color:'#ff7847', icon:'🔥' },
+  { id:'fryer',   name:'FRYER',   x:1030, color:'#ffc300', icon:'🍟' },
+  { id:'counter', name:'COUNTER', x:640,  color:'#2ec4b6', icon:'🍔' },
+];
+const NAMES = ['BEA','KAI','MO','ZED','IVO','NIA','REX','DOT','LEO','MIA'];
+const SHIRTS = ['#e63946','#2a9d8f','#f4a261','#4361ee','#9b5de5','#ef476f','#06d6a0','#118ab2','#ff8fa3','#577590'];
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const brainCtx = document.getElementById('brainViz').getContext('2d');
+const graphCtx = document.getElementById('graph').getContext('2d');
+
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const rnd = (a,b)=>a+Math.random()*(b-a);
+const irnd = (a,b)=>Math.floor(rnd(a,b+1));
+function gauss(){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function rot(x,y,a){ const c=Math.cos(a),s=Math.sin(a); return [x*c-y*s, x*s+y*c]; }
+
+/* ---------------- Brain (neural net) ---------------- */
+function randomBrain(){
+  const b = { w1:new Float32Array(IN*HID), b1:new Float32Array(HID),
+              w2:new Float32Array(HID*OUT), b2:new Float32Array(OUT) };
+  for(let i=0;i<b.w1.length;i++) b.w1[i]=gauss()*0.7;
+  for(let i=0;i<b.w2.length;i++) b.w2[i]=gauss()*0.7;
+  return b;
+}
+function zeroBrain(){
+  // All-zero weights = constant 0 muscle orders. Eldritch accident of the
+  // spawn pose: this brain reliably scoots right along the floor through
+  // the grill and fryer zones. A great seed for evolution to steer.
+  return { w1:new Float32Array(IN*HID), b1:new Float32Array(HID),
+           w2:new Float32Array(HID*OUT), b2:new Float32Array(OUT) };
+}
+function cloneBrain(b){
+  return { w1:new Float32Array(b.w1), b1:new Float32Array(b.b1),
+           w2:new Float32Array(b.w2), b2:new Float32Array(b.b2) };
+}
+function mutateBrain(b, sigma){
+  const c = cloneBrain(b);
+  const doMut = arr => { for(let i=0;i<arr.length;i++) if(Math.random()<0.22) arr[i]+=gauss()*sigma; };
+  doMut(c.w1); doMut(c.w2);
+  for(let i=0;i<c.b1.length;i++) if(Math.random()<0.22) c.b1[i]+=gauss()*sigma*0.7;
+  for(let i=0;i<c.b2.length;i++) if(Math.random()<0.22) c.b2[i]+=gauss()*sigma*0.7;
+  return c;
+}
+function crossover(a,b){
+  const c = randomBrain();
+  for(let i=0;i<c.w1.length;i++) c.w1[i]=Math.random()<0.5?a.w1[i]:b.w1[i];
+  for(let i=0;i<c.w2.length;i++) c.w2[i]=Math.random()<0.5?a.w2[i]:b.w2[i];
+  for(let i=0;i<c.b1.length;i++) c.b1[i]=Math.random()<0.5?a.b1[i]:b.b1[i];
+  for(let i=0;i<c.b2.length;i++) c.b2[i]=Math.random()<0.5?a.b2[i]:b.b2[i];
+  return c;
+}
+function evalBrain(brain, inp){
+  const hid = new Float32Array(HID), out = new Float32Array(OUT);
+  for(let h=0;h<HID;h++){
+    let s = brain.b1[h];
+    for(let i=0;i<IN;i++) s += inp[i]*brain.w1[i*HID+h];
+    hid[h] = Math.tanh(s);
+  }
+  for(let o=0;o<OUT;o++){
+    let s = brain.b2[o];
+    for(let h=0;h<HID;h++) s += hid[h]*brain.w2[h*OUT+o];
+    out[o] = Math.tanh(s);
+  }
+  return { hidden:hid, output:out };
+}
+/* save / load champion */
+const SAVE_KEY = 'burgerBarnAI.champion.v1';
+function saveChampion(brain, fitness, gen){
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      w1:Array.from(brain.w1), b1:Array.from(brain.b1),
+      w2:Array.from(brain.w2), b2:Array.from(brain.b2), fitness, gen }));
+    return true;
+  }catch(e){ return false; }
+}
+function loadChampion(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY); if(!raw) return null;
+    const d = JSON.parse(raw);
+    if(!d.w1 || d.w1.length!==IN*HID || d.w2.length!==HID*OUT) return null;
+    return { brain:{ w1:new Float32Array(d.w1), b1:new Float32Array(d.b1),
+                     w2:new Float32Array(d.w2), b2:new Float32Array(d.b2) },
+             fitness:d.fitness||0, gen:d.gen||1 };
+  }catch(e){ return null; }
+}
+function clearChampion(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
+
+/* ---------------- Ragdoll ---------------- */
+function P(x,y,r){ return {x,y,px:x,py:y,r,contact:false}; }
+function link(list,a,b,len,stiff){ list.push({a,b,len,stiff:stiff==null?1:stiff}); }
+
+function createAgent(brain, idx, spawnX){
+  const x = spawnX, gy = FLOOR;
+  const p = {
+    pelvis:P(x,   gy-60, 11),
+    chest: P(x,   gy-96, 11),
+    head:  P(x+3, gy-124,12),
+    hipF:  P(x+7, gy-58, 8), kneeF:P(x+8, gy-32,7), footF:P(x+11,gy-5,5),
+    hipB:  P(x-7, gy-58, 8), kneeB:P(x-8, gy-32,7), footB:P(x-10,gy-5,5),
+    shF:   P(x+8, gy-94, 7), elF:P(x+13,gy-70,6), haF:P(x+17,gy-48,6),
+    shB:   P(x-8, gy-94, 7), elB:P(x-12,gy-70,6), haB:P(x-16,gy-48,6),
+  };
+  const cons = [];
+  link(cons,p.pelvis,p.chest,36,1);
+  link(cons,p.chest,p.head,28,0.9);
+  link(cons,p.pelvis,p.hipF,7,1);  link(cons,p.pelvis,p.hipB,7,1);
+  link(cons,p.chest,p.shF,8,1);    link(cons,p.chest,p.shB,8,1);
+  link(cons,p.hipF,p.kneeF,26,1);  link(cons,p.kneeF,p.footF,27,1);
+  link(cons,p.hipB,p.kneeB,26,1);  link(cons,p.kneeB,p.footB,27,1);
+  link(cons,p.shF,p.elF,24,1);     link(cons,p.elF,p.haF,22,1);
+  link(cons,p.shB,p.elB,24,1);     link(cons,p.elB,p.haB,22,1);
+  link(cons,p.chest,p.hipF,37,0.6); link(cons,p.chest,p.hipB,37,0.6);
+  link(cons,p.pelvis,p.shF,37,0.6); link(cons,p.pelvis,p.shB,37,0.6);
+  return {
+    id:idx, name:NAMES[idx%NAMES.length], brain,
+    p, cons, list:Object.values(p),
+    color:SHIRTS[idx%SHIRTS.length],
+    fitness:0, served:0, children:0,
+    stage:0, hasBurger:false, hasFries:false, work:0,
+    lastDist:Infinity, phase:rnd(0,6), localTick:0,
+    lastInputs:new Float32Array(IN), lastHidden:new Float32Array(HID), lastOutputs:new Float32Array(OUT),
+  };
+}
+function moveTo(pt, tx, ty, k){ pt.x += (tx-pt.x)*k; pt.y += (ty-pt.y)*k; }
+
+function applyMuscles(a, o){
+  const p = a.p;
+  let tx = p.chest.x-p.pelvis.x, ty = p.chest.y-p.pelvis.y;
+  let tl = Math.hypot(tx,ty)||1; tx/=tl; ty/=tl;
+  if(tl < 0.001){ tx=0; ty=-1; }
+  const tdir = [tx,ty];
+  const perp = [-tdir[1], tdir[0]];
+  const faceSign = perp[0] >= 0 ? 1 : -1;
+
+  // torso: pull chest toward "lean" from straight-up
+  const leanDir = rot(0,-1, o[0]*0.9);
+  moveTo(p.chest, p.pelvis.x+leanDir[0]*36, p.pelvis.y+leanDir[1]*36, 0.15);
+  moveTo(p.pelvis, p.chest.x-leanDir[0]*36, p.chest.y-leanDir[1]*36, 0.03);
+  // head stabilises with torso
+  const headDir = rot(0,-1, o[0]*0.35);
+  moveTo(p.head, p.chest.x+headDir[0]*28, p.chest.y+headDir[1]*28, 0.12);
+
+  const downBody = [-tdir[0], -tdir[1]];
+  // legs [front, back]
+  const legJoints = [
+    {hip:p.hipF, knee:p.kneeF, foot:p.footF, hipOut:o[1], kneeOut:o[2]},
+    {hip:p.hipB, knee:p.kneeB, foot:p.footB, hipOut:o[3], kneeOut:o[4]},
+  ];
+  for(const L of legJoints){
+    const thigh = rot(downBody[0], downBody[1], L.hipOut*1.7);
+    moveTo(L.knee, L.hip.x+thigh[0]*26, L.hip.y+thigh[1]*26, 0.26);
+    const bend = ((L.kneeOut+1)/2)*2.1 - 0.8;   // output 0 ≈ straight leg
+    const shin = rot(thigh[0], thigh[1], bend*faceSign);
+    moveTo(L.foot, L.knee.x+shin[0]*27, L.knee.y+shin[1]*27, 0.26);
+  }
+  // arms [front, back]
+  const armJoints = [
+    {sh:p.shF, el:p.elF, ha:p.haF, shOut:o[5], elOut:o[6]},
+    {sh:p.shB, el:p.elB, ha:p.haB, shOut:o[7], elOut:o[8]},
+  ];
+  for(const A of armJoints){
+    const up = rot(downBody[0], downBody[1], A.shOut*1.9);
+    moveTo(A.el, A.sh.x+up[0]*24, A.sh.y+up[1]*24, 0.15);
+    const bend = ((A.elOut+1)/2)*2.0 - 0.35;   // output 0 ≈ gentle arm bend
+    const fore = rot(up[0], up[1], -bend*faceSign);
+    moveTo(A.ha, A.el.x+fore[0]*22, A.el.y+fore[1]*22, 0.15);
+  }
+  // leg push (hop / extension) when a foot is planted
+  const push = Math.max(0, o[9]);
+  if(push > 0.05 && (p.footF.contact || p.footB.contact)){
+    p.pelvis.y -= push*1.1; p.chest.y -= push*0.8;
+  }
+}
+function collideParticle(pt){
+  if(pt.y > FLOOR - pt.r){
+    const vy = pt.y - pt.py;
+    if(vy > 8 && !pt.contact){ spawnDust(pt.x, FLOOR-2, Math.min(5, vy*0.4)); }
+    pt.y = FLOOR - pt.r;
+    const vx = pt.x - pt.px;
+    pt.px = pt.x - vx*0.45;      // ground friction
+    pt.py = pt.y;                // kill vertical velocity
+    pt.contact = true;
+  } else pt.contact = false;
+  if(pt.x < 22+pt.r){ pt.x = 22+pt.r; pt.px = pt.x; }
+  if(pt.x > W-22-pt.r){ pt.x = W-22-pt.r; pt.px = pt.x; }
+  if(pt.y < 24+pt.r){ pt.y = 24+pt.r; pt.py = pt.y; }
+}
+function stepRagdollPhysics(a){
+  const p = a.p;
+  for(const pt of a.list){
+    const vx = (pt.x-pt.px)*0.995, vy = (pt.y-pt.py)*0.995;
+    pt.px = pt.x; pt.py = pt.y;
+    pt.x += vx; pt.y += vy + GRAV;
+  }
+  for(let it=0; it<3; it++){
+    for(const c of a.cons){
+      let dx = c.b.x-c.a.x, dy = c.b.y-c.a.y;
+      let d = Math.hypot(dx,dy)||0.0001;
+      const diff = (d-c.len)/d * 0.5 * c.stiff;
+      dx*=diff; dy*=diff;
+      c.a.x+=dx; c.a.y+=dy; c.b.x-=dx; c.b.y-=dy;
+    }
+    for(const pt of a.list) collideParticle(pt);
+  }
+}
+
+/* ---------------- Senses & rewards ---------------- */
+function computeInputs(a){
+  const p = a.p, st = STATIONS[a.stage];
+  const vx = p.pelvis.x-p.pelvis.px, vy = p.pelvis.y-p.pelvis.py;
+  let tx = p.chest.x-p.pelvis.x, ty = p.chest.y-p.pelvis.y;
+  const tl = Math.hypot(tx,ty)||1; tx/=tl; ty/=tl;
+  const inp = new Float32Array(IN);
+  inp[0]  = clamp((st.x - p.pelvis.x)/400, -1, 1);
+  inp[1]  = clamp(((FLOOR-50) - p.pelvis.y)/200, -1, 1);
+  inp[2]  = clamp(vx/6, -1, 1);
+  inp[3]  = clamp(vy/8, -1, 1);
+  inp[4]  = clamp(tx, -1, 1);                    // torso lean (x)
+  inp[5]  = clamp(-ty*2-1, -1, 1);               // upright-ness
+  inp[6]  = clamp((p.pelvis.y-p.head.y)/80, -1, 1);
+  inp[7]  = p.footF.contact ? 1 : -1;
+  inp[8]  = p.footB.contact ? 1 : -1;
+  inp[9]  = a.stage/2*2-1;
+  inp[10] = ((a.hasBurger?1:0)+(a.hasFries?1:0))/2*2-1;
+  inp[11] = clamp(-Math.hypot(st.x-p.pelvis.x, (FLOOR-50)-p.pelvis.y)/600, -1, 1);
+  inp[12] = clamp(a.work*2-1, -1, 1);
+  inp[13] = clamp(((p.chest.x-p.chest.px)-(p.pelvis.x-p.pelvis.px))/4, -1, 1);
+  // rhythm clock: lets the brain generate walking gaits (oscillations).
+  // Uses per-agent local time (reset at spawn) so an elite brain replays
+  // EXACTLY the same life next generation from the same slot.
+  const ph = a.localTick * 0.22 + a.id*1.3;
+  inp[14] = Math.sin(ph);
+  inp[15] = Math.cos(ph);
+  return inp;
+}
+function targetPoint(a){ return { x:STATIONS[a.stage].x, y:FLOOR-50 }; }
+
+function updateFitnessAndJob(a){
+  const p = a.p, tp = targetPoint(a);
+  const dist = Math.hypot(tp.x-p.pelvis.x, tp.y-p.pelvis.y);
+  if(a.lastDist === Infinity) a.lastDist = dist;
+  a.fitness += (a.lastDist - dist) * 1.6;        // progress toward job
+  a.lastDist = dist;
+  a.fitness -= 0.04;                             // time ticking
+  // energy cost: discourages pure jitter
+  let e = 0; for(let i=0;i<OUT;i++) e += Math.abs(a.lastOutputs[i]);
+  a.fitness -= e*0.004;
+  // posture rewards / penalties
+  const headAbove = p.pelvis.y - p.head.y;
+  const onFeet = p.footF.contact || p.footB.contact;
+  if(headAbove > 25 && onFeet) a.fitness += 0.12;
+  if(headAbove < -5) a.fitness -= 0.25;          // upside down
+  if(p.head.contact && headAbove < 10) a.fitness -= 0.3; // faceplant
+
+  const st = STATIONS[a.stage];
+  const inZone = Math.abs(p.pelvis.x - st.x) < (a.stage===2 ? 95 : 75) && p.pelvis.y > FLOOR-120;
+  if(inZone){
+    if(a.stage === 0){
+      a.work += 1/60;
+      if(Math.random()<0.3) spawnSteam(st.x+rnd(-50,50), FLOOR-78);
+      if(a.work >= 1.1){
+        a.hasBurger = true; a.stage = 1; a.work = 0; a.lastDist = Infinity;
+        a.fitness += 130;
+        burst(p.haF.x, p.haF.y-10, '#ffb703', 10);
+        floatText(p.pelvis.x, p.pelvis.y-95, '🍔 BURGER!', '#ffb703');
+        sfx('pickup');
+        if(!milestone.burger){ milestone.burger=true; logMsg('First <b>burger grilled</b> this generation! 🔥'); }
+      }
+    } else if(a.stage === 1){
+      a.work += 1/60;
+      if(Math.random()<0.3) spawnSteam(st.x+rnd(-40,40), FLOOR-70);
+      if(a.work >= 1.1){
+        a.hasFries = true; a.stage = 2; a.work = 0; a.lastDist = Infinity;
+        a.fitness += 130;
+        burst(p.haF.x, p.haF.y-10, '#ffe08a', 10);
+        floatText(p.pelvis.x, p.pelvis.y-95, '🍟 FRIES!', '#ffe08a');
+        sfx('pickup');
+        if(!milestone.fries){ milestone.fries=true; logMsg('First <b>fries fried</b>! Heading to the counter… 🍟'); }
+      }
+    } else if(a.stage === 2){
+      serveCustomer(a);
+    }
+  } else {
+    a.work = Math.max(0, a.work - 1/120);        // work decays if you wander off
+  }
+}
+
+/* ---------------- Customers ---------------- */
+let customers = [], customerSeq = 0;
+const SKINS = ['#ffd9b3','#f1c27d','#e0ac69','#8d5524','#ffdbac'];
+const CUPS = ['#4361ee','#ef476f','#06d6a0','#f4a261','#9b5de5','#118ab2','#e63946'];
+function spawnCustomer(){
+  if(customers.length >= 4) return;
+  customers.push({
+    id:++customerSeq, x:W+40, tx:0, state:'enter', t:rnd(0,100),
+    patience: rnd(2600, 3400), price: irnd(9,16),
+    skin: SKINS[irnd(0,SKINS.length-1)], shirt: CUPS[irnd(0,CUPS.length-1)],
+    angry:false,
+  });
+  retargetQueue();
+}
+function retargetQueue(){
+  let slot = 0;
+  for(const c of customers){
+    if(c.state==='enter' || c.state==='wait'){
+      c.tx = 712 + slot*58; slot++;
+    }
+  }
+}
+function serveCustomer(a){
+  const c = customers.find(c=>c.state==='wait' || c.state==='enter');
+  a.stage = 0; a.work = 0; a.hasBurger = false; a.hasFries = false; a.lastDist = Infinity;
+  a.fitness += 500; a.served++;
+  servedThisGen++; servedAll++; money += 12;
+  if(c){
+    money += (c.price-12);
+    c.state = 'eat'; c.t = 0;
+    floatText(712, FLOOR-190, '💵 +$'+c.price, '#7bd88a');
+    burst(c.x, FLOOR-120, '#ff8fa3', 12);
+    logMsg('<b>'+a.name+'</b> served a customer! <b>+$'+c.price+'</b> 💵');
+  } else {
+    floatText(a.p.pelvis.x, a.p.pelvis.y-95, '💵 +$12', '#7bd88a');
+    logMsg('<b>'+a.name+'</b> delivered an order! <b>+$12</b> 💵');
+  }
+  sfx('serve');
+  retargetQueue();
+  if(!milestone.serve){ milestone.serve=true; logMsg('🎉 <b>First customer served this generation!</b> The workers are learning the job!'); }
+  setTimeout(()=>{ if(customers.length<3) spawnCustomer(); }, 1200);
+}
+function updateCustomers(){
+  for(const c of customers){
+    c.t += 0.12;
+    if(c.state==='enter' || c.state==='wait'){
+      const dx = c.tx - c.x;
+      if(Math.abs(dx) > 3) c.x += Math.sign(dx)*Math.min(Math.abs(dx), 1.6);
+      else { c.state='wait'; }
+      if(c.state==='wait'){
+        c.patience--;
+        if(c.patience<=0){ c.state='leave'; c.angry=true; floatText(c.x,FLOOR-185,'😤 too slow!','#ff8fa3'); logMsg('A customer stormed out — too slow! 😤'); }
+      }
+    } else if(c.state==='eat'){
+      c.t += 0.004;
+      if(c.t > 3.2){ c.state='leave'; }
+    } else if(c.state==='leave'){
+      c.x += 2.2;
+    }
+  }
+  customers = customers.filter(c=>c.x < W+90);
+  // keep the restaurant populated
+  if(customers.filter(c=>c.state==='wait'||c.state==='enter').length < 2 && Math.random()<0.01) spawnCustomer();
+}
+
+/* ---------------- Particles & floating text ---------------- */
+let particles = [], floaters = [];
+function burst(x,y,color,n){
+  for(let i=0;i<n;i++) particles.push({x,y,vx:rnd(-2.4,2.4),vy:rnd(-3.4,-0.4),life:rnd(24,44),max:44,color,size:rnd(2.5,5),type:'dot'});
+}
+function spawnDust(x,y,n){
+  for(let i=0;i<n;i++) particles.push({x:x+rnd(-8,8),y,vx:rnd(-1.2,1.2),vy:rnd(-1.4,-0.2),life:rnd(16,30),max:30,color:'rgba(220,200,170,0.8)',size:rnd(3,6),type:'dot'});
+}
+function spawnSteam(x,y){
+  particles.push({x,y,vx:rnd(-0.3,0.3),vy:rnd(-1.2,-0.6),life:rnd(30,55),max:55,color:'rgba(255,255,255,0.65)',size:rnd(4,9),type:'steam'});
+}
+function floatText(x,y,text,color){ floaters.push({x,y,text,color,life:85}); }
+function updateParticles(){
+  for(const pt of particles){ pt.x+=pt.vx; pt.y+=pt.vy; if(pt.type==='steam'){pt.vy-=0.012; pt.size+=0.06;} else pt.vy+=0.06; pt.life--; }
+  particles = particles.filter(p=>p.life>0);
+  if(particles.length>420) particles.splice(0, particles.length-420);
+  for(const f of floaters){ f.y-=0.7; f.life--; }
+  floaters = floaters.filter(f=>f.life>0);
+}
+
+/* ---------------- Sound (tiny WebAudio blips) ---------------- */
+let audioCtx = null, soundOn = true, lastThud = 0;
+function ensureAudio(){ if(!audioCtx){ try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if(audioCtx && audioCtx.state==='suspended') audioCtx.resume(); }
+function tone(freq, t0, dur, type, vol){
+  if(!soundOn || !audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type||'sine'; o.frequency.value = freq;
+  const s = audioCtx.currentTime + t0;
+  g.gain.setValueAtTime(vol||0.08, s); g.gain.exponentialRampToValueAtTime(0.001, s+dur);
+  o.connect(g); g.connect(audioCtx.destination); o.start(s); o.stop(s+dur+0.02);
+}
+function sfx(kind){
+  if(!soundOn) return; ensureAudio(); if(!audioCtx) return;
+  if(kind==='pickup'){ tone(660,0,0.12,'triangle',0.09); tone(990,0.07,0.16,'triangle',0.09); }
+  else if(kind==='serve'){ tone(880,0,0.1,'square',0.05); tone(1174,0.08,0.12,'square',0.05); tone(1568,0.16,0.22,'square',0.05); }
+  else if(kind==='gen'){ tone(523,0,0.14,'triangle',0.09); tone(659,0.1,0.14,'triangle',0.09); tone(784,0.2,0.2,'triangle',0.09); }
+  else if(kind==='thud'){ const now = performance.now(); if(now-lastThud>180){ lastThud=now; tone(90,0,0.1,'sine',0.12); } }
+}
+window.addEventListener('pointerdown', ensureAudio);
+window.addEventListener('keydown', ensureAudio);
+
+/* ---------------- Game state ---------------- */
+let agents = [], gen = 1, genTicksLeft = GEN_TICKS;
+let money = 0, servedAll = 0, servedThisGen = 0;
+let bestEverFitness = 0, bestEverGen = 0, savedFlag = false;
+let history = [];
+let milestone = {burger:false, fries:false, serve:false};
+let tickCount = 0;
+let speed = 1, paused = false;
+let autoFollow = true, followedIdx = 0;
+let humanMode = false;
+const keys = {};
+let humanPhase = 0, hopHeld = false;
+
+function spawnPositions(){
+  // Fixed slots near the grill every generation: predictable start = fair
+  // fitness comparisons, so evolution can actually climb.
+  const xs = [];
+  for(let i=0;i<POP;i++) xs.push(115 + i*42);
+  return xs;
+}
+function makeGeneration(brains){
+  const xs = spawnPositions();
+  agents = brains.map((b,i)=>createAgent(b,i,xs[i]));
+  genTicksLeft = GEN_TICKS; servedThisGen = 0;
+  milestone = {burger:false, fries:false, serve:false};
+}
+function leaderAgent(){
+  let best = agents[0];
+  for(const a of agents) if(a.fitness > best.fitness) best = a;
+  return best;
+}
+function endGeneration(reason){
+  const sorted = [...agents].sort((a,b)=>b.fitness-a.fitness);
+  const best = sorted[0];
+  history.push({gen, best:Math.round(best.fitness)});
+  if(best.fitness > bestEverFitness){
+    bestEverFitness = best.fitness; bestEverGen = gen;
+    savedFlag = saveChampion(best.brain, Math.round(best.fitness), gen);
+  }
+  gen++;
+  const sigma = Math.max(0.07, 0.38*Math.pow(0.9, gen-2));
+  // Elites keep their winning slot: same spawn + same local clock = same
+  // deterministic life, so best fitness can never fall off a cliff.
+  const brains = new Array(POP).fill(null);
+  brains[sorted[0].id] = cloneBrain(sorted[0].brain);
+  if(sorted[1]) brains[sorted[1].id] = cloneBrain(sorted[1].brain);
+  if(sorted[2]) brains[sorted[2].id] = cloneBrain(sorted[2].brain);
+  const parentPool = sorted.slice(0, Math.max(3, Math.floor(POP/2))).map(a=>a.brain);
+  const pickParent = ()=>parentPool[Math.floor(Math.random()*parentPool.length)];
+  let wildLeft = 2; // "wild mutant" slots: big mutations hunt for breakthroughs
+  for(let i=0;i<POP;i++){
+    if(brains[i]) continue;
+    let child;
+    if(Math.random() < 0.45 && parentPool.length>1) child = crossover(pickParent(), pickParent());
+    else child = cloneBrain(pickParent());
+    const s = wildLeft>0 ? sigma*3 : sigma;
+    if(wildLeft>0) wildLeft--;
+    brains[i] = mutateBrain(child, s);
+  }
+  makeGeneration(brains);
+  sfx('gen');
+  logMsg('🧬 <span class="g">Generation '+gen+'</span> — previous best fitness <b>'+Math.round(best.fitness)+'</b> ('+best.name+'). Fresh ragdolls, smarter brains!');
+  floatText(W/2, 150, '🧬 GENERATION '+gen, '#ffc300');
+}
+
+/* ---------------- Human control ---------------- */
+function humanOutputs(a){
+  const o = new Float32Array(OUT).fill(-0.12); // relaxed muscles (0 ≈ straight joint)
+  const left = keys['a']||keys['arrowleft'];
+  const right = keys['d']||keys['arrowright'];
+  const crouch = keys['s']||keys['arrowdown'];
+  const hop = keys['w']||keys['arrowup']||keys[' '];
+  if(left||right){
+    // gait tuned by parameter search: grounded, upright, ~65px/s
+    const dir = right?1:-1;
+    humanPhase += 0.23;
+    const ph = humanPhase;
+    o[1] = Math.sin(ph)*0.89*dir;
+    o[3] = Math.sin(ph+Math.PI)*0.89*dir;
+    o[2] = -0.35 + Math.max(0, Math.sin(ph+1.18))*1.55;
+    o[4] = -0.35 + Math.max(0, Math.sin(ph+Math.PI+1.18))*1.55;
+    o[0] = -0.09*dir;
+    o[5] = Math.sin(ph+Math.PI)*0.17*dir;
+    o[7] = Math.sin(ph)*0.17*dir;
+    o[6] = -0.2; o[8] = -0.2;
+  }
+  if(crouch){
+    o[2] = 0.7; o[4] = 0.7; o[1] = -0.5; o[3] = -0.5; o[0] = 0.75;
+  }
+  if(hop){
+    o[2] = 0.9; o[4] = 0.9; o[1] = -0.7; o[3] = -0.7; o[9] = 1;
+    if(!hopHeld && (a.p.footF.contact||a.p.footB.contact)){
+      a.p.pelvis.py = a.p.pelvis.y + 7; a.p.chest.py = a.p.chest.y + 7;
+      a.p.head.py = a.p.head.y + 7;
+      spawnDust(a.p.pelvis.x, FLOOR-2, 5);
+    }
+  }
+  hopHeld = !!hop;
+  return o;
+}
+
+/* ---------------- Simulation tick ---------------- */
+function tick(){
+  tickCount++;
+  // followed worker selection
+  if(autoFollow){ followedIdx = leaderAgent().id; }
+  const followed = agents[followedIdx];
+  for(const a of agents){
+    a.localTick++;
+    const inp = computeInputs(a);
+    a.lastInputs = inp;
+    let out, hid;
+    if(humanMode && a === followed){
+      out = humanOutputs(a);
+      hid = new Float32Array(HID);
+      a.phase += 0.1;
+    } else {
+      const r = evalBrain(a.brain, inp);
+      out = r.output; hid = r.hidden;
+    }
+    a.lastOutputs = out; a.lastHidden = hid;
+    applyMuscles(a, out);
+    stepRagdollPhysics(a);
+    updateFitnessAndJob(a);
+    // head-bonk sound
+    if(a.p.head.contact && Math.abs(a.p.head.y-a.p.head.py) < 0.01 && a.phase>0){}
+    if(a.p.head.contact && a.p.head.y > a.p.pelvis.y+18 && Math.random()<0.02) sfx('thud');
+  }
+  updateCustomers();
+  updateParticles();
+  // ambient kitchen smoke
+  if(Math.random()<0.14) spawnSteam(STATIONS[0].x+rnd(-60,60), FLOOR-84);
+  if(Math.random()<0.08) spawnSteam(STATIONS[1].x+rnd(-50,50), FLOOR-76, );
+  genTicksLeft--;
+  if(genTicksLeft<=0){
+    endGeneration();
+  }
+}
+
+/* ---------------- Drawing ---------------- */
+function rr(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function limb(x1,y1,x2,y2,width,color){
+  ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+}
+function drawBackground(){
+  const wall = ctx.createLinearGradient(0,0,0,FLOOR);
+  wall.addColorStop(0,'#f7e8c9'); wall.addColorStop(0.75,'#f3dcae'); wall.addColorStop(1,'#e8cfa0');
+  ctx.fillStyle=wall; ctx.fillRect(0,0,W,FLOOR);
+  // red stripe
+  ctx.fillStyle='#d90429'; ctx.fillRect(0,86,W,14);
+  ctx.fillStyle='#ffc300'; ctx.fillRect(0,100,W,5);
+  // wall tiles hint
+  ctx.strokeStyle='rgba(160,120,70,0.12)'; ctx.lineWidth=1;
+  for(let x=0;x<W;x+=64){ ctx.beginPath(); ctx.moveTo(x,110); ctx.lineTo(x,FLOOR); ctx.stroke(); }
+  for(let y=150;y<FLOOR;y+=56){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  // hanging lamps
+  for(const lx of [180,470,760,1080]){
+    ctx.strokeStyle='#5b4632'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(lx,0); ctx.lineTo(lx,52); ctx.stroke();
+    ctx.fillStyle='#d90429'; ctx.beginPath(); ctx.arc(lx,64,20,Math.PI,0); ctx.fill();
+    ctx.fillStyle='rgba(255,220,120,0.17)'; ctx.beginPath(); ctx.moveTo(lx-18,66); ctx.lineTo(lx+18,66); ctx.lineTo(lx+44,118); ctx.lineTo(lx-44,118); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#ffe9a8'; ctx.beginPath(); ctx.arc(lx,68,6,0,7); ctx.fill();
+  }
+  // main sign
+  ctx.fillStyle='#a41623'; rr(W/2-230,18,460,52,12); ctx.fill();
+  ctx.strokeStyle='#ffc300'; ctx.lineWidth=3; rr(W/2-222,25,444,38,9); ctx.stroke();
+  ctx.fillStyle='#ffe9a8'; ctx.font='900 30px "Arial Black",Arial'; ctx.textAlign='center';
+  ctx.fillText('🍔 BURGER BARN', W/2, 55);
+  // menu boards
+  drawMenu(16,150,'MENU', [['🍔 Burger','$9'],['🍟 Fries','$4'],['🥤 Combo','$12']]);
+  drawMenu(W-220,150,'TODAY', [['🍔+🍟 Combo','$12'],['⭐ Best worker','wins!'],['🧠 Brain','gen '+gen]]);
+  // windows
+  for(const wx of [330,560,880]){
+    ctx.fillStyle='#bfe8f5'; rr(wx,140,120,84,8); ctx.fill();
+    ctx.strokeStyle='#7a5c3e'; ctx.lineWidth=5; rr(wx,140,120,84,8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wx+60,140); ctx.lineTo(wx+60,224); ctx.moveTo(wx,182); ctx.lineTo(wx+120,182); ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.moveTo(wx+12,214); ctx.lineTo(wx+48,150); ctx.lineTo(wx+70,150); ctx.lineTo(wx+36,214); ctx.closePath(); ctx.fill();
+  }
+  // door (right)
+  ctx.fillStyle='#6f4a2f'; rr(W-70,FLOOR-168,56,168,6); ctx.fill();
+  ctx.fillStyle='#8a6242'; rr(W-60,FLOOR-158,36,80,4); ctx.fill();
+  ctx.fillStyle='#ffc300'; ctx.beginPath(); ctx.arc(W-52,FLOOR-72,5,0,7); ctx.fill();
+  ctx.fillStyle='#fff3d6'; ctx.font='800 11px Arial'; ctx.textAlign='center'; ctx.fillText('ENTER', W-42, FLOOR-172);
+  // floor
+  const fl = ctx.createLinearGradient(0,FLOOR,0,H);
+  fl.addColorStop(0,'#e8dcc4'); fl.addColorStop(1,'#c9b48c');
+  ctx.fillStyle=fl; ctx.fillRect(0,FLOOR,W,H-FLOOR);
+  ctx.fillStyle='rgba(120,90,55,0.18)';
+  for(let x=0;x<W;x+=86) ctx.fillRect(x,FLOOR,3,H-FLOOR);
+  ctx.fillRect(0,FLOOR,W,4);
+  // checker sparkle tiles
+  ctx.fillStyle='rgba(255,255,255,0.10)';
+  for(let x=6;x<W;x+=172) ctx.fillRect(x,FLOOR+18,80,16);
+}
+function drawMenu(x,y,title,rows){
+  const mw = 204;
+  ctx.fillStyle='#20303c'; rr(x,y,mw,118,8); ctx.fill();
+  ctx.strokeStyle='#ffc300'; ctx.lineWidth=3; rr(x,y,mw,118,8); ctx.stroke();
+  ctx.fillStyle='#ffc300'; ctx.font='900 17px Arial'; ctx.textAlign='center'; ctx.fillText(title,x+mw/2,y+26);
+  ctx.font='700 13.5px Arial'; ctx.textAlign='left';
+  rows.forEach((r,i)=>{
+    ctx.fillStyle='#fff3d6'; ctx.fillText(r[0],x+12,y+54+i*24);
+    ctx.fillStyle='#7bd88a'; ctx.textAlign='right'; ctx.fillText(r[1],x+mw-12,y+54+i*24);
+    ctx.textAlign='left';
+  });
+}
+function drawStations(){
+  const t = tickCount*0.06;
+  // floor zones
+  for(let i=0;i<STATIONS.length;i++){
+    const s = STATIONS[i];
+    const isTarget = agents[followedIdx] && agents[followedIdx].stage===i && !humanMode ? true :
+                     agents[followedIdx] && agents[followedIdx].stage===i;
+    ctx.fillStyle = s.color + (isTarget?'3d':'22');
+    ctx.beginPath(); ctx.ellipse(s.x, FLOOR+26, i===2?135:105, 15, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = s.color; ctx.lineWidth = isTarget?3:1.5; ctx.setLineDash(isTarget?[8,6]:[]);
+    ctx.beginPath(); ctx.ellipse(s.x, FLOOR+26, i===2?135:105, 15, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='rgba(60,40,20,0.85)'; ctx.font='900 14px Arial'; ctx.textAlign='center';
+    ctx.fillText((i+1)+' · '+s.name, s.x, FLOOR+31);
+    // working progress arcs
+    for(const a of agents){
+      if(a.stage===i && a.work>0.05){
+        ctx.strokeStyle='#fff'; ctx.lineWidth=4;
+        ctx.beginPath(); ctx.arc(a.p.pelvis.x, a.p.pelvis.y-42, 14, -Math.PI/2, -Math.PI/2 + Math.PI*2*clamp(a.work/1.1,0,1)); ctx.stroke();
+      }
+    }
+  }
+  // GRILL prop
+  const gx=STATIONS[0].x-95;
+  ctx.fillStyle='#9aa5b1'; rr(gx,FLOOR-58,190,58,6); ctx.fill();
+  ctx.fillStyle='#c7d0da'; rr(gx+6,FLOOR-58,178,12,4); ctx.fill();
+  ctx.fillStyle='#22252a'; rr(gx+10,FLOOR-68,170,16,4); ctx.fill();
+  ctx.strokeStyle='#4a5058'; ctx.lineWidth=2;
+  for(let i=0;i<8;i++){ ctx.beginPath(); ctx.moveTo(gx+22+i*20,FLOOR-68); ctx.lineTo(gx+22+i*20,FLOOR-52); ctx.stroke(); }
+  // patties + flames
+  for(let i=0;i<3;i++){
+    const px=gx+42+i*52, py=FLOOR-70+Math.sin(t*3+i)*1.2;
+    ctx.fillStyle='#7a4a21'; ctx.beginPath(); ctx.ellipse(px,py,17,7,0,0,7); ctx.fill();
+    ctx.fillStyle=Math.random()<0.10?'#ffb703':'';
+    if(Math.random()<0.25){ ctx.font='13px Arial'; ctx.fillText('🔥',px+10,py-6+Math.sin(t*6+i*2)*2); }
+  }
+  ctx.fillStyle='#d90429';
+  for(let i=0;i<3;i++){ ctx.beginPath(); ctx.arc(gx+40+i*55,FLOOR-22,6,0,7); ctx.fill(); }
+  ctx.fillStyle='#5b4632'; ctx.font='900 13px Arial'; ctx.textAlign='center'; ctx.fillText('GRILL', gx+95, FLOOR-78);
+  // FRYER prop
+  const fx=STATIONS[1].x-95;
+  ctx.fillStyle='#9aa5b1'; rr(fx,FLOOR-56,190,56,6); ctx.fill();
+  ctx.fillStyle='#ffd23f'; rr(fx+14,FLOOR-66,162,16,6); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.75)';
+  for(let i=0;i<7;i++){ const bx=fx+28+((i*37+Math.floor(t*10))%140); ctx.beginPath(); ctx.arc(bx,FLOOR-60+Math.sin(t*5+i)*2,3.2,0,7); ctx.fill(); }
+  // basket
+  ctx.strokeStyle='#5b4632'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(fx+95,FLOOR-96); ctx.lineTo(fx+95,FLOOR-64); ctx.stroke();
+  ctx.strokeStyle='#7a5c3e'; ctx.lineWidth=2; rr(fx+72,FLOOR-66,46,16,3); ctx.stroke();
+  ctx.fillStyle='#ffe08a';
+  for(let i=0;i<4;i++) ctx.fillRect(fx+78+i*9,FLOOR-78+((i%2)*4),6,14);
+  ctx.fillStyle='#5b4632'; ctx.font='900 13px Arial'; ctx.fillText('FRYER', fx+95, FLOOR-104);
+  // COUNTER prop
+  const cx=STATIONS[2].x-120;
+  ctx.fillStyle='#d90429'; rr(cx,FLOOR-64,240,64,6); ctx.fill();
+  ctx.fillStyle='#ef233c'; rr(cx+10,FLOOR-54,54,44,5); ctx.fill(); rr(cx+76,FLOOR-54,54,44,5); ctx.fill(); rr(cx+142,FLOOR-54,54,44,5); ctx.fill();
+  ctx.fillStyle='#fff3d6'; rr(cx-8,FLOOR-82,256,22,6); ctx.fill();
+  ctx.fillStyle='#a41623'; ctx.font='900 14px Arial'; ctx.fillText('★ ORDER HERE ★', cx+120, FLOOR-67);
+  // register
+  ctx.fillStyle='#2b2d42'; rr(cx+186,FLOOR-106,44,26,4); ctx.fill();
+  ctx.fillStyle='#7bd88a'; rr(cx+192,FLOOR-102,32,10,2); ctx.fill();
+  ctx.fillStyle='#2b2d42'; ctx.font='900 9px Arial'; ctx.fillText('$', cx+208, FLOOR-93);
+  // target beacon for followed worker
+  const fa = agents[followedIdx];
+  if(fa){
+    const s = STATIONS[fa.stage];
+    const pulse = 0.5+0.5*Math.sin(t*2.4);
+    const grad = ctx.createLinearGradient(0,110,0,FLOOR);
+    grad.addColorStop(0, s.color+'00'); grad.addColorStop(1, s.color+'55');
+    ctx.fillStyle=grad; ctx.fillRect(s.x-46,110,92,FLOOR-110);
+    ctx.fillStyle=s.color;
+    ctx.font='900 26px Arial'; ctx.textAlign='center';
+    ctx.fillText('▼', s.x, 128 + pulse*8);
+    ctx.font='900 16px Arial';
+    ctx.fillText(s.icon+' '+s.name, s.x, 152 + pulse*8);
+  }
+}
+function drawCustomer(c){
+  const walk = (c.state==='enter'||c.state==='leave') ? Math.sin(c.t*7)*7 : 0;
+  const bob = Math.sin(c.t*3)*1.4;
+  const y = FLOOR + bob;
+  // shadow
+  ctx.fillStyle='rgba(80,60,30,0.25)'; ctx.beginPath(); ctx.ellipse(c.x,FLOOR+16,22,6,0,0,7); ctx.fill();
+  // legs
+  ctx.strokeStyle='#3a3f4a'; ctx.lineWidth=7; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(c.x-3,y-24); ctx.lineTo(c.x-3+walk,y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(c.x+5,y-24); ctx.lineTo(c.x+5-walk,y); ctx.stroke();
+  // body
+  ctx.fillStyle=c.shirt; rr(c.x-15,y-62,30,40,9); ctx.fill();
+  // arms
+  ctx.strokeStyle=c.skin; ctx.lineWidth=6;
+  ctx.beginPath(); ctx.moveTo(c.x-12,y-52); ctx.lineTo(c.x-18,y-28+walk*0.4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(c.x+12,y-52); ctx.lineTo(c.x+18,y-28-walk*0.4); ctx.stroke();
+  // head
+  ctx.fillStyle=c.skin; ctx.beginPath(); ctx.arc(c.x,y-76,13,0,7); ctx.fill();
+  // hair / hat by id
+  ctx.fillStyle='#4a3220';
+  if(c.id%3===0){ ctx.beginPath(); ctx.arc(c.x,y-80,13,Math.PI,0); ctx.fill(); }
+  else if(c.id%3===1){ ctx.fillStyle='#222'; ctx.fillRect(c.x-13,y-90,26,7); }
+  else { ctx.fillStyle='#ffb703'; ctx.beginPath(); ctx.arc(c.x,y-82,10,Math.PI,0); ctx.fill(); ctx.fillRect(c.x-4,y-92,8,8); }
+  // face (faces left toward counter)
+  ctx.fillStyle='#222';
+  ctx.beginPath(); ctx.arc(c.x-5,y-76,1.7,0,7); ctx.fill();
+  if(c.angry){ ctx.strokeStyle='#222'; ctx.lineWidth=1.6; ctx.beginPath(); ctx.arc(c.x-6,y-68,4,Math.PI*1.15,Math.PI*1.85); ctx.stroke(); }
+  else if(c.state==='eat'){ ctx.strokeStyle='#222'; ctx.lineWidth=1.6; ctx.beginPath(); ctx.arc(c.x-6,y-71,4,0.15*Math.PI,0.85*Math.PI); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.moveTo(c.x-9,y-69); ctx.lineTo(c.x-3,y-69); ctx.stroke(); }
+  // order bubble
+  if(c.state==='wait'||c.state==='enter'){
+    const bx=c.x-52, by=y-150;
+    ctx.fillStyle='#fff'; rr(bx,by,104,42,12); ctx.fill();
+    ctx.strokeStyle='#a41623'; ctx.lineWidth=2; rr(bx,by,104,42,12); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(c.x-8,by+40); ctx.lineTo(c.x-16,by+54); ctx.lineTo(c.x+4,by+41); ctx.closePath(); ctx.fillStyle='#fff'; ctx.fill();
+    ctx.font='19px Arial'; ctx.textAlign='center'; ctx.fillText('🍔🍟', c.x, by+27);
+    // patience bar
+    const pf = clamp(c.patience/3000,0,1);
+    ctx.fillStyle='#e5e0d0'; rr(bx+8,by+33,88,5,2); ctx.fill();
+    ctx.fillStyle= pf>0.35?'#2ec4b6':'#e63946'; rr(bx+8,by+33,88*pf,5,2); ctx.fill();
+  } else if(c.state==='eat'){
+    ctx.font='18px Arial'; ctx.textAlign='center'; ctx.fillText('😋💖', c.x, y-112);
+  } else if(c.angry){
+    ctx.font='18px Arial'; ctx.textAlign='center'; ctx.fillText('😤', c.x, y-112);
+  }
+}
+function shade(hex, f){
+  const n = parseInt(hex.slice(1),16);
+  let r=(n>>16)&255, g=(n>>8)&255, b=n&255;
+  r=clamp(Math.round(r*f),0,255); g=clamp(Math.round(g*f),0,255); b=clamp(Math.round(b*f),0,255);
+  return 'rgb('+r+','+g+','+b+')';
+}
+function drawAgent(a, isFollowed){
+  const p = a.p;
+  const back = shade(a.color,0.62), front = a.color;
+  const pants = '#2b2d42';
+  // shadow
+  const hAbove = clamp((FLOOR - p.pelvis.y)/110, 0.25, 1);
+  ctx.fillStyle='rgba(80,60,30,'+(0.28*hAbove)+')';
+  ctx.beginPath(); ctx.ellipse(p.pelvis.x, FLOOR+14, 30*hAbove+10, 6, 0, 0, 7); ctx.fill();
+  // followed aura
+  if(isFollowed){
+    const col = humanMode ? '#2ec4b6' : '#ffc300';
+    ctx.strokeStyle=col; ctx.globalAlpha=0.75+0.25*Math.sin(tickCount*0.15); ctx.lineWidth=3; ctx.setLineDash([7,6]);
+    ctx.beginPath(); ctx.ellipse(p.pelvis.x, FLOOR+22, 52, 14, 0, 0, 7); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha=1;
+  }
+  // back limbs (darker)
+  limb(p.hipB.x,p.hipB.y,p.kneeB.x,p.kneeB.y,11,shade(pants,0.8));
+  limb(p.kneeB.x,p.kneeB.y,p.footB.x,p.footB.y,9,shade(pants,0.8));
+  limb(p.shB.x,p.shB.y,p.elB.x,p.elB.y,9,shade(a.color,0.62));
+  limb(p.elB.x,p.elB.y,p.haB.x,p.haB.y,7,'#d99a68');
+  // torso
+  limb(p.pelvis.x,p.pelvis.y,p.chest.x,p.chest.y,19,front);
+  limb(p.chest.x,p.chest.y,p.head.x,p.head.y,10,'#f1c27d');
+  // front limbs
+  limb(p.hipF.x,p.hipF.y,p.kneeF.x,p.kneeF.y,11,pants);
+  limb(p.kneeF.x,p.kneeF.y,p.footF.x,p.footF.y,9,pants);
+  limb(p.shF.x,p.shF.y,p.elF.x,p.elF.y,9,front);
+  limb(p.elF.x,p.elF.y,p.haF.x,p.haF.y,7,'#f1c27d');
+  // joints
+  ctx.fillStyle='#f1c27d';
+  for(const j of [p.kneeF,p.kneeB,p.elF,p.elB]){ ctx.beginPath(); ctx.arc(j.x,j.y,5,0,7); ctx.fill(); }
+  // hands
+  ctx.fillStyle='#f1c27d';
+  ctx.beginPath(); ctx.arc(p.haF.x,p.haF.y,6,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(p.haB.x,p.haB.y,6,0,7); ctx.fill();
+  // shoes (point in facing = perp of torso)
+  let tx=p.chest.x-p.pelvis.x, ty=p.chest.y-p.pelvis.y; const tl=Math.hypot(tx,ty)||1; tx/=tl; ty/=tl;
+  const face = (-ty)>=0?1:-1;
+  ctx.strokeStyle='#22252a'; ctx.lineWidth=6; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(p.footF.x,p.footF.y); ctx.lineTo(p.footF.x+10*face,p.footF.y+1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(p.footB.x,p.footB.y); ctx.lineTo(p.footB.x+10*face,p.footB.y+1); ctx.stroke();
+  // head
+  ctx.fillStyle='#f1c27d'; ctx.beginPath(); ctx.arc(p.head.x,p.head.y,12.5,0,7); ctx.fill();
+  // employee cap
+  ctx.fillStyle= isFollowed ? '#d90429' : '#a41623';
+  ctx.beginPath(); ctx.arc(p.head.x,p.head.y-1,12.5,Math.PI*1.02,Math.PI*1.98); ctx.fill();
+  ctx.fillRect(p.head.x+(face>0?-2:-16), p.head.y-4, 16, 4);
+  ctx.fillStyle='#fff'; ctx.font='900 7px Arial'; ctx.textAlign='center';
+  ctx.fillText('AI', p.head.x, p.head.y-6);
+  // face
+  const upsideDown = p.head.y > p.pelvis.y;
+  ctx.fillStyle='#222';
+  if(upsideDown){
+    ctx.font='900 9px Arial'; ctx.fillText('✕', p.head.x-4, p.head.y+2); ctx.fillText('✕', p.head.x+5, p.head.y+2);
+  } else {
+    ctx.beginPath(); ctx.arc(p.head.x+4*face,p.head.y+1,1.7,0,7); ctx.fill();
+    ctx.beginPath(); ctx.arc(p.head.x-3*face,p.head.y+1,1.7,0,7); ctx.fill();
+    ctx.strokeStyle='#222'; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.arc(p.head.x+1*face,p.head.y+4,3.4,0.1*Math.PI,0.8*Math.PI); ctx.stroke();
+  }
+  // carried items in front hand
+  ctx.font='19px Arial'; ctx.textAlign='center';
+  let ix = p.haF.x+8, iy = p.haF.y-8;
+  if(a.hasBurger){ ctx.fillText('🍔', ix, iy); iy-=16; }
+  if(a.hasFries){ ctx.fillText('🍟', ix+4, iy); }
+  // label: name + next job icon
+  const ly = Math.min(p.head.y, p.pelvis.y) - 34;
+  ctx.font='900 11px Arial';
+  const label = a.name;
+  ctx.fillStyle='rgba(23,16,12,0.72)';
+  const lw = ctx.measureText(label).width+22;
+  rr(p.pelvis.x-lw/2, ly-11, lw, 16, 8); ctx.fill();
+  ctx.fillStyle= isFollowed ? '#ffc300' : '#fff3d6';
+  ctx.fillText(label+' '+(a.stage===0?'🔥':a.stage===1?'🍟':'🍔➜'), p.pelvis.x, ly+1);
+  if(isFollowed){
+    ctx.font='800 11px Arial'; ctx.fillStyle= humanMode?'#2ec4b6':'#ffc300';
+    ctx.fillText(humanMode?'🕹 YOU':'👀 LEADER · fit '+Math.round(a.fitness), p.pelvis.x, ly-16);
+  }
+}
+function drawParticles(){
+  for(const pt of particles){
+    const al = clamp(pt.life/pt.max,0,1);
+    ctx.globalAlpha = pt.type==='steam' ? al*0.7 : al;
+    ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x,pt.y,pt.size*(pt.type==='steam'?(1.4-al*0.4):1),0,7); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  ctx.textAlign='center';
+  for(const f of floaters){
+    ctx.globalAlpha = clamp(f.life/40,0,1);
+    ctx.font='900 19px "Arial Black",Arial';
+    ctx.strokeStyle='rgba(40,20,5,0.85)'; ctx.lineWidth=4; ctx.strokeText(f.text,f.x,f.y);
+    ctx.fillStyle=f.color; ctx.fillText(f.text,f.x,f.y);
+  }
+  ctx.globalAlpha=1;
+}
+function render(){
+  ctx.clearRect(0,0,W,H);
+  drawBackground();
+  drawStations();
+  for(const c of customers) drawCustomer(c);
+  const fa = agents[findFollowedIdx()];
+  for(const a of agents) drawAgent(a, a===fa);
+  drawParticles();
+}
+function findFollowedIdx(){
+  if(autoFollow){ const l = leaderAgent(); return l?l.id:0; }
+  return followedIdx;
+}
+
+/* ---------------- Brain viz + graph ---------------- */
+const MUSCLE_LABELS = ['TORSO','HIP·F','KNEE·F','HIP·B','KNEE·B','SHLD·F','ELB·F','SHLD·B','ELB·B','PUSH'];
+const muscleEls = [];
+(function buildMuscleBars(){
+  const wrap = document.getElementById('muscleBars');
+  MUSCLE_LABELS.forEach((lab,i)=>{
+    const l = document.createElement('div'); l.textContent=lab;
+    const bar = document.createElement('div'); bar.className='mbar';
+    const fill = document.createElement('i'); bar.appendChild(fill);
+    const val = document.createElement('div'); val.className='mval'; val.textContent='0.00';
+    wrap.appendChild(l); wrap.appendChild(bar); wrap.appendChild(val);
+    muscleEls.push({fill,val});
+  });
+})();
+function normColor(v){ // -1..1 -> shade
+  const a = clamp(Math.abs(v),0,1);
+  return a<0.15 ? '#3a2c1e' : (v>=0 ? 'rgba(255,195,0,'+(0.25+a*0.75)+')' : 'rgba(46,196,182,'+(0.25+a*0.75)+')');
+}
+function drawBrainViz(){
+  const w=300,h=196, g=brainCtx;
+  g.clearRect(0,0,w,h);
+  g.fillStyle='#17100c'; g.fillRect(0,0,w,h);
+  const fa = agents[findFollowedIdx()]; if(!fa) return;
+  const brain = fa.brain;
+  const inX=42, hidX=150, outX=258;
+  const inY = i=> 24 + i*(h-48)/Math.max(1,IN-1);
+  const hidY = i=> 24 + i*(h-48)/Math.max(1,HID-1);
+  const outY = i=> 24 + i*(h-48)/Math.max(1,OUT-1);
+  // connections
+  g.lineWidth=1;
+  for(let i=0;i<IN;i++) for(let j=0;j<HID;j++){
+    const wgt = brain.w1[i*HID+j];
+    g.strokeStyle = wgt>=0 ? 'rgba(255,195,0,'+(0.05+Math.abs(wgt)*0.28)+')' : 'rgba(46,196,182,'+(0.05+Math.abs(wgt)*0.28)+')';
+    g.beginPath(); g.moveTo(inX,inY(i)); g.lineTo(hidX,hidY(j)); g.stroke();
+  }
+  for(let j=0;j<HID;j++) for(let o=0;o<OUT;o++){
+    const wgt = brain.w2[j*OUT+o];
+    g.strokeStyle = wgt>=0 ? 'rgba(255,195,0,'+(0.05+Math.abs(wgt)*0.28)+')' : 'rgba(46,196,182,'+(0.05+Math.abs(wgt)*0.28)+')';
+    g.beginPath(); g.moveTo(hidX,hidY(j)); g.lineTo(outX,outY(o)); g.stroke();
+  }
+  // nodes
+  const node=(x,y,r,v)=>{
+    g.fillStyle=normColor(v); g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+    g.strokeStyle='rgba(255,243,214,0.5)'; g.lineWidth=1; g.beginPath(); g.arc(x,y,r,0,7); g.stroke();
+  };
+  for(let i=0;i<IN;i++) node(inX,inY(i),5,fa.lastInputs[i]);
+  for(let j=0;j<HID;j++) node(hidX,hidY(j),6,fa.lastHidden[j]);
+  for(let o=0;o<OUT;o++) node(outX,outY(o),6,fa.lastOutputs[o]);
+  g.fillStyle='#c9b8a3'; g.font='800 9px Arial'; g.textAlign='center';
+  g.fillText('SENSORS',inX,12); g.fillText('HIDDEN ×'+HID,hidX,12); g.fillText(humanMode&&fa===agents[followedIdx]?'YOU!':'MUSCLES',outX,12);
+  // muscle bars (DOM)
+  fa.lastOutputs.forEach((v,i)=>{
+    muscleEls[i].fill.style.width = ((clamp(v,-1,1)+1)/2*100)+'%';
+    muscleEls[i].fill.style.background = v>=0 ? 'linear-gradient(90deg,#2ec4b6,#ffc300)' : 'linear-gradient(90deg,#2ec4b6,#ef476f)';
+    muscleEls[i].val.textContent = v.toFixed(2);
+  });
+}
+function drawGraph(){
+  const w=300,h=96,g=graphCtx;
+  g.clearRect(0,0,w,h);
+  g.fillStyle='#17100c'; g.fillRect(0,0,w,h);
+  const leader = leaderAgent();
+  const pts = history.map(p=>p.best);
+  const cur = leader?Math.round(leader.fitness):0;
+  const all = pts.concat([cur]);
+  const maxV = Math.max(100, ...all)*1.15;
+  g.strokeStyle='rgba(255,243,214,0.15)'; g.lineWidth=1;
+  for(let i=1;i<=3;i++){ const y=h-8-(h-24)*i/3; g.beginPath(); g.moveTo(8,y); g.lineTo(w-8,y); g.stroke(); }
+  g.fillStyle='#c9b8a3'; g.font='700 9px Arial'; g.textAlign='left';
+  g.fillText('fitness', 10, 12);
+  g.fillStyle='#ffc300'; g.textAlign='right'; g.fillText(String(Math.round(maxV)), w-10, 12);
+  const X = i=> 12 + i*(w-24)/Math.max(1,(pts.length));
+  const Y = v=> h-8 - (clamp(v/maxV,0,1))*(h-24);
+  if(pts.length){
+    g.strokeStyle='#ffc300'; g.lineWidth=2.5; g.beginPath();
+    pts.forEach((v,i)=>{ i===0?g.moveTo(X(i),Y(v)):g.lineTo(X(i),Y(v)); });
+    g.stroke();
+    pts.forEach((v,i)=>{ g.fillStyle='#fff3d6'; g.beginPath(); g.arc(X(i),Y(v),3,0,7); g.fill(); });
+  }
+  // current generation (dashed)
+  g.strokeStyle='#2ec4b6'; g.lineWidth=2; g.setLineDash([5,4]); g.beginPath();
+  const lastX = pts.length?X(pts.length-1):X(0);
+  const lastY = pts.length?Y(pts[pts.length-1]):Y(0);
+  g.moveTo(lastX,lastY); g.lineTo(X(pts.length),Y(cur)); g.stroke(); g.setLineDash([]);
+  g.fillStyle='#2ec4b6'; g.beginPath(); g.arc(X(pts.length),Y(cur),4,0,7); g.fill();
+  g.fillStyle='#fff3d6'; g.font='800 10px Arial'; g.textAlign='left';
+  g.fillText('gen '+gen+': '+cur, X(pts.length)-52, Y(cur)-8);
+}
+
+/* ---------------- HUD / log ---------------- */
+const $ = id=>document.getElementById(id);
+const logEl = $('log');
+function logMsg(html){
+  const li = document.createElement('li');
+  li.innerHTML = '<span class="g">G'+gen+'</span> '+html;
+  logEl.prepend(li);
+  while(logEl.children.length>28) logEl.removeChild(logEl.lastChild);
+}
+let lastHud = 0;
+function updateHUD(now){
+  if(now-lastHud < 110) return; lastHud = now;
+  const leader = leaderAgent();
+  $('hudMoney').textContent = '$'+money;
+  $('hudServed').textContent = servedAll;
+  $('hudGen').textContent = gen;
+  $('hudFit').textContent = leader?Math.round(leader.fitness):0;
+  const fa = agents[findFollowedIdx()];
+  $('hudFollow').innerHTML = '👀 Following <b>'+(fa?fa.name+' #' + (fa.id+1):'—')+'</b>'+(humanMode?' 🕹 YOU':'');
+  $('genBarFill').style.width = clamp(genTicksLeft/GEN_TICKS*100,0,100)+'%';
+  $('stGen').textContent = gen;
+  $('stServedGen').textContent = servedThisGen;
+  $('stServedAll').textContent = servedAll;
+  $('stTimer').textContent = Math.max(0,Math.ceil(genTicksLeft/60))+'s';
+  $('stBestEver').textContent = bestEverFitness? Math.round(bestEverFitness)+' (G'+bestEverGen+')' : '—';
+  $('stSaved').textContent = savedFlag ? 'yes 💾' : (loadChampion()?'previous ✓':'no');
+}
+
+/* ---------------- Controls ---------------- */
+$('btnPause').onclick = e=>{
+  paused=!paused; e.target.textContent = paused?'▶ Resume':'⏸ Pause'; e.target.classList.toggle('active',paused);
+};
+document.querySelectorAll('.spd').forEach(btn=>{
+  btn.onclick = ()=>{
+    speed = parseInt(btn.dataset.speed,10);
+    document.querySelectorAll('.spd').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  };
+});
+$('btnNextGen').onclick = ()=>{ endGeneration(); };
+$('btnFollow').onclick = e=>{
+  autoFollow=!autoFollow;
+  if(!autoFollow){ followedIdx = leaderAgent().id; }
+  e.target.classList.toggle('active',autoFollow);
+  logMsg(autoFollow?'👀 Camera locked to the <b>leader</b>.':'👀 Stuck with worker <b>'+agents[followedIdx].name+'</b> for this generation.');
+};
+$('btnHuman').onclick = e=>{
+  humanMode=!humanMode;
+  e.target.classList.toggle('human-on',humanMode);
+  e.target.textContent = humanMode?'🕹 Human ON — you drive!':'🕹 Human control';
+  if(humanMode){
+    autoFollow=false; $('btnFollow').classList.remove('active');
+    followedIdx = leaderAgent().id;
+    logMsg('🕹 <b>You</b> now control <b>'+agents[followedIdx].name+'</b>! <b>A/D</b> walk · <b>W/Space</b> hop · <b>S</b> crouch. Earn that 💵!');
+  } else {
+    logMsg('🤖 Brain back in charge of <b>'+agents[followedIdx].name+'</b>.');
+  }
+};
+$('btnCustomer').onclick = ()=>{ spawnCustomer(); logMsg('🚪 A new customer walked in!'); sfx('pickup'); };
+$('btnSound').onclick = e=>{
+  soundOn=!soundOn; e.target.textContent = soundOn?'🔊 Sound on':'🔇 Sound off'; e.target.classList.toggle('active',!soundOn);
+  if(soundOn) sfx('pickup');
+};
+$('btnReset').onclick = ()=>{
+  clearChampion(); savedFlag=false; bestEverFitness=0; bestEverGen=0; history=[];
+  money=0; servedAll=0; gen=1; customers=[];
+  const brains = Array.from({length:POP},()=>randomBrain());
+  makeGeneration(brains);
+  spawnCustomer(); setTimeout(spawnCustomer,600); setTimeout(spawnCustomer,1400);
+  logMsg('↺ Evolution reset. Ten brand-new random brains — total flailing begins!');
+  sfx('gen');
+};
+window.addEventListener('keydown', e=>{
+  const k = e.key.toLowerCase();
+  keys[k]=true;
+  if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(k)) e.preventDefault();
+  if(k==='p') $('btnPause').click();
+  if(k==='1'||k==='2'||k==='4'){ speed=parseInt(k,10);
+    document.querySelectorAll('.spd').forEach(b=>b.classList.toggle('active', parseInt(b.dataset.speed,10)===speed)); }
+});
+window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()]=false; });
+
+/* ---------------- Init ---------------- */
+function init(){
+  const saved = loadChampion();
+  let brains;
+  if(saved){
+    brains = [cloneBrain(saved.brain), zeroBrain(), zeroBrain()];
+    while(brains.length<POP){
+      brains.push(Math.random()<0.6 ? mutateBrain(saved.brain, 0.3) : randomBrain());
+    }
+    bestEverFitness = saved.fitness; bestEverGen = saved.gen; savedFlag = true;
+    logMsg('💾 Loaded your <b>saved champion brain</b> (fitness '+saved.fitness+', gen '+saved.gen+') — its children start this shift smarter!');
+  } else {
+    brains = Array.from({length:POP},()=>randomBrain());
+    brains[0]=zeroBrain(); brains[1]=zeroBrain(); brains[2]=zeroBrain();
+    logMsg('🧠 Twelve ragdoll workers clocked in — mostly <b>random brains</b>, plus 3 with a basic <b>scoot reflex</b> (zero-signal brain). Nobody can stand yet…');
+  }
+  makeGeneration(brains);
+  spawnCustomer(); setTimeout(spawnCustomer,700); setTimeout(spawnCustomer,1600);
+  logMsg('🔥 Job: <b>GRILL → FRYER → COUNTER</b>. Reward points guide evolution. Watch the flailing turn into work!');
+  drawBrainViz(); drawGraph();
+}
+init();
+
+/* ---------------- Main loop ---------------- */
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!paused){
+    for(let i=0;i<speed;i++) tick();
+  }
+  render();
+  drawBrainViz();
+  drawGraph();
+  updateHUD(now||0);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
