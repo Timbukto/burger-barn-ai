@@ -337,9 +337,9 @@ function applyMuscles(a, o){
   const leanDir = rot(0,-1, o[0]*0.9);
   moveTo(p.chest, p.pelvis.x+leanDir[0]*36, p.pelvis.y+leanDir[1]*36, 0.15);
   moveTo(p.pelvis, p.chest.x-leanDir[0]*36, p.chest.y-leanDir[1]*36, 0.03);
-  // head stabilises with torso
-  const headDir = rot(0,-1, o[0]*0.35);
-  moveTo(p.head, p.chest.x+headDir[0]*28, p.chest.y+headDir[1]*28, 0.12);
+  // head has its own muscle (output 10): nod and look around
+  const headDir = rot(0,-1, o[0]*0.3 + o[9]*1.15);
+  moveTo(p.head, p.chest.x+headDir[0]*28, p.chest.y+headDir[1]*28, 0.17);
 
   const downBody = [-tdir[0], -tdir[1]];
   // legs [front, back]
@@ -349,10 +349,10 @@ function applyMuscles(a, o){
   ];
   for(const L of legJoints){
     const thigh = rot(downBody[0], downBody[1], L.hipOut*1.7);
-    moveTo(L.knee, L.hip.x+thigh[0]*26, L.hip.y+thigh[1]*26, 0.26);
+    moveTo(L.knee, L.hip.x+thigh[0]*26, L.hip.y+thigh[1]*26, 0.22);
     const bend = ((L.kneeOut+1)/2)*2.1 - 0.8;   // output 0 ≈ straight leg
     const shin = rot(thigh[0], thigh[1], bend*faceSign);
-    moveTo(L.foot, L.knee.x+shin[0]*27, L.knee.y+shin[1]*27, 0.26);
+    moveTo(L.foot, L.knee.x+shin[0]*27, L.knee.y+shin[1]*27, 0.22);
   }
   // arms [front, back]
   const armJoints = [
@@ -360,13 +360,13 @@ function applyMuscles(a, o){
     {sh:p.shB, el:p.elB, ha:p.haB, shOut:o[7], elOut:o[8]},
   ];
   for(const A of armJoints){
-    const up = rot(downBody[0], downBody[1], A.shOut*1.9);
-    moveTo(A.el, A.sh.x+up[0]*24, A.sh.y+up[1]*24, 0.15);
+    const up = rot(downBody[0], downBody[1], A.shOut*2.2);
+    moveTo(A.el, A.sh.x+up[0]*24, A.sh.y+up[1]*24, 0.18);
     const bend = ((A.elOut+1)/2)*2.0 - 0.35;   // output 0 ≈ gentle arm bend
     const fore = rot(up[0], up[1], -bend*faceSign);
-    moveTo(A.ha, A.el.x+fore[0]*22, A.el.y+fore[1]*22, 0.15);
+    moveTo(A.ha, A.el.x+fore[0]*22, A.el.y+fore[1]*22, 0.17);
   }
-  // no jumping: output 9 is intentionally unused — feet stay on the floor
+  // (no jump thrust: feet stay on the floor)
 }
 function collideParticle(pt){
   if(pt.y > FLOOR - pt.r){
@@ -389,6 +389,11 @@ function stepRagdollPhysics(a){
     pt.px = pt.x; pt.py = pt.y;
     pt.x += vx; pt.y += vy + GRAV;
   }
+  // anti-jump: core body can never gain big upward velocity, so leg pushes
+  // shuffle along the floor instead of launching into the air
+  for(const pt of [p.pelvis,p.chest]){
+    if(pt.y-pt.py < -3) pt.py = pt.y+3;
+  }
   for(let it=0; it<3; it++){
     for(const c of a.cons){
       let dx = c.b.x-c.a.x, dy = c.b.y-c.a.y;
@@ -399,6 +404,9 @@ function stepRagdollPhysics(a){
     }
     for(const pt of a.list) collideParticle(pt);
   }
+  // hard anti-jump ceiling: core body can never rise far off the floor
+  if(p.pelvis.y < FLOOR-110){ p.pelvis.y = FLOOR-110; p.pelvis.py = p.pelvis.y; }
+  if(p.chest.y < FLOOR-146){ p.chest.y = FLOOR-146; p.chest.py = p.chest.y; }
 }
 
 /* ---------------- Senses & rewards ---------------- */
@@ -453,7 +461,7 @@ function updateFitnessAndJob(a){
   const angVel = Math.abs((p.chest.x-p.chest.px)-(p.pelvis.x-p.pelvis.px));
   if(angVel>2.2) a.fitness -= (angVel-2.2)*0.05;
   if(p.head.contact && Math.abs(p.pelvis.x-p.pelvis.px)>1.6) a.fitness -= 0.18; // face-sliding
-  if(p.pelvis.y < FLOOR-140) a.fitness -= 0.35; // airborne: no launching or flipping
+  if(p.pelvis.y < FLOOR-115) a.fitness -= 0.5; // airborne: no launching or flipping
 
   const st = STATIONS[a.stage];
   const inZone = Math.abs(p.pelvis.x - st.x) < (a.stage===2 ? 95 : 75) && p.pelvis.y > FLOOR-120;
@@ -758,6 +766,7 @@ function humanOutputs(a){
     o[2] = -0.35 + Math.max(0, Math.sin(ph+1.18))*1.55;
     o[4] = -0.35 + Math.max(0, Math.sin(ph+Math.PI+1.18))*1.55;
     o[0] = -0.09*dir;
+    o[9] = 0.55*dir; // head looks toward movement
     o[5] = Math.sin(ph+Math.PI)*0.17*dir;
     o[7] = Math.sin(ph)*0.17*dir;
     o[6] = -0.2; o[8] = -0.2;
@@ -858,7 +867,7 @@ function limbMesh3(color, thick, thickD){
   m.userData.thick=thick; m.userData.thickD=(thickD==null?thick:thickD);
   return m;
 }
-let _dir = null, _mid = null; // allocated in initThree (THREE may be absent)
+let _dir = null, _mid = null, _qTwist = null; // allocated in initThree (THREE may be absent)
 function placeLimb(mesh, a, b){
   _mid.addVectors(a,b).multiplyScalar(0.5);
   _dir.subVectors(b,a);
@@ -1074,9 +1083,22 @@ function updateWorker(a){
   const hipB=P(p.hipB,-7), kneeB=P(p.kneeB,-13), footB=P(p.footB,-13);
   const shF=P(p.shF,7), elF=P(p.elF,13), haF=P(p.haF,13);
   const shB=P(p.shB,-7), elB=P(p.elB,-13), haB=P(p.haB,-13);
+  // upper-body twist: arm-swing difference rotates shoulders, chest and head
+  const twist = clamp(((a.lastOutputs[5]||0)-(a.lastOutputs[7]||0))*0.6, -0.75, 0.75);
+  if(Math.abs(twist)>0.01){
+    const spineDir = new THREE.Vector3().subVectors(chest,pelvis).normalize();
+    for(const sh of [shF,shB]){
+      const off = new THREE.Vector3().subVectors(sh,chest).applyAxisAngle(spineDir, twist);
+      sh.copy(chest).add(off);
+    }
+  }
   const isFollowed = (a.id===findFollowedIdx());
   // torso / hips / belt share the spine orientation
   placeLimb(parts.torso, pelvis, chest);
+  if(Math.abs(twist)>0.01){
+    _qTwist.setFromAxisAngle(UP3, twist);
+    parts.torso.quaternion.multiply(_qTwist);
+  }
   parts.hips.position.copy(pelvis); parts.hips.quaternion.copy(parts.torso.quaternion);
   parts.hips.scale.set(27,19,20);
   _dir.subVectors(chest,pelvis).normalize();
@@ -1110,6 +1132,10 @@ function updateWorker(a){
   updateGoogly(a.googly, p.head.x-p.head.px, p.head.y-p.head.py, 26);
   a.googly.x += (lx/ll)*2.2; a.googly.y += (ly/ll)*2.2;
   orientHead(parts.face.group, head, chest, -faceSign);
+  if(Math.abs(twist)>0.01){
+    _qTwist.setFromAxisAngle(UP3, twist*0.55);
+    parts.face.group.quaternion.premultiply(_qTwist);
+  }
   // squash on bonk
   if(p.head.contact && p.head.y>FLOOR-42) a._squash=Math.min(1,(a._squash||0)+0.4);
   a._squash=(a._squash||0)*0.88;
@@ -1429,6 +1455,7 @@ function initThree(){
   camera=new THREE.PerspectiveCamera(55, 1280/720, 1, 6000);
   UP3=new THREE.Vector3(0,1,0);
   _dir=new THREE.Vector3(); _mid=new THREE.Vector3();
+  _qTwist=new THREE.Quaternion();
   _col=new THREE.Color();
   _basisM=new THREE.Matrix4(); _xA=new THREE.Vector3(); _yA=new THREE.Vector3(); _zA=new THREE.Vector3();
   unitBox=new THREE.BoxGeometry(1,1,1);
@@ -1553,7 +1580,7 @@ function render(){
 function findFollowedIdx(){ return followedIdx; }
 
 /* ---------------- Brain viz + graph ---------------- */
-const MUSCLE_LABELS = ['TORSO','HIP·F','KNEE·F','HIP·B','KNEE·B','SHLD·F','ELB·F','SHLD·B','ELB·B','SPARE'];
+const MUSCLE_LABELS = ['TORSO','HIP·F','KNEE·F','HIP·B','KNEE·B','SHLD·F','ELB·F','SHLD·B','ELB·B','HEAD'];
 const muscleEls = [];
 (function buildMuscleBars(){
   const wrap = document.getElementById('muscleBars');
