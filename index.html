@@ -973,10 +973,12 @@ function drawFace(H, rad, skin, opts){
     let e=add(H,R3,sgn*rad*0.98); e=add(e,N,rad*0.08); e=add(e,U3,-rad*0.04);
     circle3(e, rad*0.24, shade(skin,0.9));
   }
-  // head
-  ctx.fillStyle=skin; ctx.beginPath(); ctx.arc(hs.x,hs.y,rpx,0,7); ctx.fill();
+  // head (squash-and-stretch on impact)
+  const sq=opts.squash||0;
+  ctx.fillStyle=skin; ctx.beginPath();
+  ctx.ellipse(hs.x,hs.y,rpx*(1+0.16*sq),rpx*(1-0.20*sq),0,0,7); ctx.fill();
   // soft cheek shading (clipped to head)
-  ctx.save(); ctx.beginPath(); ctx.arc(hs.x,hs.y,rpx,0,7); ctx.clip();
+  ctx.save(); ctx.beginPath(); ctx.ellipse(hs.x,hs.y,rpx*(1+0.16*sq),rpx*(1-0.20*sq),0,0,7); ctx.clip();
   ctx.fillStyle='rgba(130,75,35,0.13)';
   ctx.fillRect(hs.x+rpx*0.15, hs.y, rpx, rpx);
   ctx.fillStyle='rgba(255,255,255,0.20)';
@@ -1076,6 +1078,26 @@ function drawFace(H, rad, skin, opts){
 }
 
 function limb3(a,b,color,w){ line3(a,b,color,w); }
+/* shaded capsule limb: dark outline + main colour + top highlight */
+function limbCapsule(a,b,color,w){
+  const pa=project3(a[0],a[1],a[2]), pb=project3(b[0],b[1],b[2]);
+  const s=(pa.s+pb.s)/2;
+  let dx=pb.x-pa.x, dy=pb.y-pa.y; const l=Math.hypot(dx,dy)||1; dx/=l; dy/=l;
+  let px=-dy, py=dx; if(py>0){ px=-px; py=-py; }
+  ctx.lineCap='round';
+  const seg=(off,wid,col,alpha)=>{
+    ctx.globalAlpha=(alpha==null?1:alpha); ctx.strokeStyle=col;
+    ctx.lineWidth=Math.max(0.6,wid*s);
+    ctx.beginPath();
+    ctx.moveTo(pa.x+px*off*s, pa.y+py*off*s);
+    ctx.lineTo(pb.x+px*off*s, pb.y+py*off*s);
+    ctx.stroke();
+  };
+  seg(0, w, shade(color,0.66), 1);
+  seg(0, w*0.74, color, 1);
+  seg(w*0.20, w*0.30, shade(color,1.30), 0.5);
+  ctx.globalAlpha=1;
+}
 function drawAgent3(a, isFollowed){
   const T=TEAM[a.team], p=a.p, z=a.laneZ;
   const pt=(particle,dz)=>[particle.x-640, FLOOR-particle.y, z+(dz||0)];
@@ -1103,19 +1125,47 @@ function drawAgent3(a, isFollowed){
   }
   const pants=T.pants, pantsD=shade(pants,0.78), shirt=T.shirt, shirtD=shade(shirt,0.66);
   const skinD=shade(a.skin,0.85);
+  const mid=(u,v,t)=>[u[0]+(v[0]-u[0])*t, u[1]+(v[1]-u[1])*t, u[2]+(v[2]-u[2])*t];
+  // per-foot contact shadows (ground the ragdoll in 3D space)
+  for(const [fp,fz] of [[p.footF,z+13],[p.footB,z-13]]){
+    const hgt=clamp((FLOOR-fp.y)/130,0,1);
+    floorEllipse(fp.x-640, fz, 15, 8, ['rgba(80,60,30,0.55)', 0.42-0.30*hgt], null);
+  }
+  // motion ghosts: faint limbs at last tick's positions = instant motion blur
+  const ptP=(particle,dz)=>[particle.px-640, FLOOR-particle.py, z+(dz||0)];
+  ctx.globalAlpha=0.15;
+  limb3(ptP(p.hipF,7),ptP(p.kneeF,13),pants,11); limb3(ptP(p.kneeF,13),ptP(p.footF,13),pants,9);
+  limb3(ptP(p.hipB,-7),ptP(p.kneeB,-13),pantsD,11); limb3(ptP(p.kneeB,-13),ptP(p.footB,-13),pantsD,9);
+  limb3(ptP(p.shF,7),ptP(p.elF,13),shirt,9); limb3(ptP(p.elF,13),ptP(p.haF,13),a.skin,7);
+  limb3(ptP(p.shB,-7),ptP(p.elB,-13),shirtD,9); limb3(ptP(p.elB,-13),ptP(p.haB,-13),skinD,7);
+  limb3(ptP(p.pelvis,0),ptP(p.chest,0),shirt,20);
+  ctx.globalAlpha=1;
   // back limbs
-  limb3(hipB,kneeB,pantsD,11); limb3(kneeB,footB,pantsD,9);
-  limb3(footB,[footB[0]+faceSign*11,footB[1]+1,footB[2]],'#22252a',6);
-  limb3(shB,elB,shirtD,9); limb3(elB,haB,skinD,7);
-  // torso + neck
-  limb3(pelvis,chest,shirt,20);
-  limb3(chest,head,a.skin,10);
+  circle3(hipB,9,shade(pantsD,0.9));
+  limbCapsule(hipB,kneeB,pantsD,11); limbCapsule(kneeB,footB,pantsD,9);
+  limbCapsule(footB,[footB[0]+faceSign*11,footB[1]+1,footB[2]],'#22252a',6.5);
+  line3([footB[0]+faceSign*3,footB[1]-2,footB[2]],[footB[0]+faceSign*11,footB[1]-1,footB[2]],'#e8e3d8',2.5);
+  circle3(shB,8.5,shirtD);
+  limbCapsule(shB,mid(shB,elB,0.55),shirtD,9.5); limbCapsule(mid(shB,elB,0.55),elB,skinD,7.5);
+  limbCapsule(elB,haB,skinD,7);
+  // torso + neck (rounded hips, belt, shirt)
+  circle3(pelvis,12,shade(pants,0.85));
+  limbCapsule(pelvis,chest,shirt,21);
+  line3([pelvis[0]-11,pelvis[1]+8,pelvis[2]],[pelvis[0]+11,pelvis[1]+8,pelvis[2]],'#e8e3d8',4);
+  limbCapsule(chest,head,a.skin,10);
+  circle3(chest,9,shirt);
   circle3(haB,6,skinD); circle3(elB,5.5,skinD); circle3(kneeB,5.5,shade(pantsD,0.9));
+  line3(haB,[haB[0]+faceSign*7,haB[1]+4,haB[2]+2],skinD,4);
   // front limbs
-  limb3(hipF,kneeF,pants,11); limb3(kneeF,footF,pants,9);
-  limb3(footF,[footF[0]+faceSign*11,footF[1]+1,footF[2]],'#22252a',6);
-  limb3(shF,elF,shirt,9); limb3(elF,haF,a.skin,7);
+  circle3(hipF,9,pants);
+  limbCapsule(hipF,kneeF,pants,11); limbCapsule(kneeF,footF,pants,9);
+  limbCapsule(footF,[footF[0]+faceSign*11,footF[1]+1,footF[2]],'#22252a',6.5);
+  line3([footF[0]+faceSign*3,footF[1]-2,footF[2]],[footF[0]+faceSign*11,footF[1]-1,footF[2]],'#e8e3d8',2.5);
+  circle3(shF,8.5,shirt);
+  limbCapsule(shF,mid(shF,elF,0.55),shirt,9.5); limbCapsule(mid(shF,elF,0.55),elF,a.skin,7.5);
+  limbCapsule(elF,haF,a.skin,7);
   circle3(haF,6,a.skin); circle3(elF,5.5,a.skin); circle3(kneeF,5.5,pants);
+  line3(haF,[haF[0]+faceSign*7,haF[1]+4,haF[2]+2],a.skin,4);
   // head with googly face
   const upsideDown = p.head.y > p.pelvis.y;
   const falling = (p.head.y-p.head.py) > 6.5;
@@ -1127,12 +1177,20 @@ function drawAgent3(a, isFollowed){
   const rpx0=12.5*hs0.s;
   updateGoogly(a.googly, p.head.x-p.head.px, p.head.y-p.head.py, rpx0*0.20);
   const pupils={ x: lx/ll*rpx0*0.07 + a.googly.x, y: ly/ll*rpx0*0.07 + a.googly.y };
+  // squash-and-stretch: head squashes briefly when it bonks the floor
+  if(p.head.contact && p.head.y>FLOOR-42) a._squash=Math.min(1,(a._squash||0)+0.4);
+  a._squash=(a._squash||0)*0.88;
   drawFace(head, 12.5, a.skin, {
-    faceDir:[faceSign*0.62, 0.14, -0.78], capColor:T.cap, expr, pupils,
+    faceDir:[faceSign*0.62, 0.14, -0.78], capColor:T.cap, expr, pupils, squash:a._squash,
   });
-  // carried food by the front hand
-  if(a.hasBurger) text3(haF[0]+4, haF[1]+22, haF[2], '🍔', '#ffffff', 400, 21);
-  if(a.hasFries) text3(haF[0]+13, haF[1]+36, haF[2], '🍟', '#ffffff', 400, 21);
+  // carried food on a little tray in the front hand
+  if(a.hasBurger||a.hasFries){
+    const trayEnd=[haF[0]+faceSign*30, haF[1]+3, haF[2]+5];
+    line3([haF[0],haF[1]+7,haF[2]], trayEnd, '#cfd4da', 3.5);
+    line3([haF[0]+faceSign*26,haF[1]+1,haF[2]+4],[haF[0]+faceSign*34,haF[1]+1,haF[2]+6],'#9aa5b1',3);
+    if(a.hasBurger) text3(haF[0]+faceSign*10, haF[1]+24, haF[2]+3, '🍔', '#ffffff', 400, 21);
+    if(a.hasFries) text3(haF[0]+faceSign*24, haF[1]+26, haF[2]+5, '🍟', '#ffffff', 400, 21);
+  }
   // work progress ring
   if(a.work>0.05){
     const q=project3(pelvis[0],pelvis[1]+102,pelvis[2]);
@@ -1163,13 +1221,12 @@ function drawCustomer3(c){
   const hipY=44+bob, shoY=86+bob, headY=104+bob;
   const pants='#2b3a67';
   // legs + shoes (facing the counter, -x)
-  limb3([bx-6,hipY,z],[bx-6+walk,4,z],pants,7);
-  limb3([bx+6,hipY,z],[bx+6-walk,4,z],shade(pants,0.85),7);
-  limb3([bx-6+walk,4,z],[bx-15+walk,3,z],'#22252a',5);
-  limb3([bx+6-walk,4,z],[bx-3-walk,3,z],'#22252a',5);
-  // torso (thick shirt body)
-  limb3([bx,hipY,z],[bx,shoY,z],c.shirt,27);
-  limb3([bx,shoY-6,z-5],[bx,hipY+10,z-5],shade(c.shirt,1.12),19);
+  limbCapsule([bx-6,hipY,z],[bx-6+walk,4,z],pants,8);
+  limbCapsule([bx+6,hipY,z],[bx+6-walk,4,z],shade(pants,0.85),8);
+  limbCapsule([bx-6+walk,4,z],[bx-15+walk,3,z],'#22252a',5.5);
+  limbCapsule([bx+6-walk,4,z],[bx-3-walk,3,z],'#22252a',5.5);
+  // torso (thick shirt body with shading)
+  limbCapsule([bx,hipY,z],[bx,shoY,z],c.shirt,27);
   // arms
   const handL=[bx-17,54+bob+walk*0.5,z+3], handR=[bx+17,54+bob-walk*0.5,z+3];
   limb3([bx-11,shoY-4,z],[ (bx-11+handL[0])/2,(shoY-4+handL[1])/2,z+1],c.shirt,7);
