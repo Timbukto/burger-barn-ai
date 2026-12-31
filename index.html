@@ -115,7 +115,7 @@
       <b style="color:#ffc300">Job pipeline:</b> 1️⃣ GRILL (left) → 2️⃣ FRYER (right) → 3️⃣ COUNTER (middle) = 💵 paid!
       The glowing beacon shows where the watched worker must go next.<br>
       <b style="color:#2ec4b6">Human mode:</b> take over the watched ragdoll (click red or blue in the 3D scene to pick who you watch/drive) — <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> walk,
-      <kbd>W</kbd>/<kbd>Space</kbd> hop, <kbd>S</kbd> crouch. Can you beat the AI?<br>They start knowing <b>nothing</b> and get smart slowly — a few secretly-tested mutant brains each shift, one small step at a time. Smooth movement pays: delivering standing tall earns a style bonus!
+      <kbd>W</kbd>/<kbd>Space</kbd> tuck legs, <kbd>S</kbd> crouch. Nobody jumps here. Can you beat the AI?<br>They start knowing <b>nothing</b> and get smart slowly — a few secretly-tested mutant brains each shift, one small step at a time. Smooth movement pays: delivering standing tall earns a style bonus!
     </p>
   </section>
 
@@ -366,11 +366,7 @@ function applyMuscles(a, o){
     const fore = rot(up[0], up[1], -bend*faceSign);
     moveTo(A.ha, A.el.x+fore[0]*22, A.el.y+fore[1]*22, 0.15);
   }
-  // leg push (hop / extension) when a foot is planted
-  const push = Math.max(0, o[9]);
-  if(push > 0.05 && (p.footF.contact || p.footB.contact)){
-    p.pelvis.y -= push*1.1; p.chest.y -= push*0.8;
-  }
+  // no jumping: output 9 is intentionally unused — feet stay on the floor
 }
 function collideParticle(pt){
   if(pt.y > FLOOR - pt.r){
@@ -457,6 +453,7 @@ function updateFitnessAndJob(a){
   const angVel = Math.abs((p.chest.x-p.chest.px)-(p.pelvis.x-p.pelvis.px));
   if(angVel>2.2) a.fitness -= (angVel-2.2)*0.05;
   if(p.head.contact && Math.abs(p.pelvis.x-p.pelvis.px)>1.6) a.fitness -= 0.18; // face-sliding
+  if(p.pelvis.y < FLOOR-140) a.fitness -= 0.35; // airborne: no launching or flipping
 
   const st = STATIONS[a.stage];
   const inZone = Math.abs(p.pelvis.x - st.x) < (a.stage===2 ? 95 : 75) && p.pelvis.y > FLOOR-120;
@@ -768,13 +765,8 @@ function humanOutputs(a){
   if(crouch){
     o[2] = 0.7; o[4] = 0.7; o[1] = -0.5; o[3] = -0.5; o[0] = 0.75;
   }
-  if(hop){
-    o[2] = 0.9; o[4] = 0.9; o[1] = -0.7; o[3] = -0.7; o[9] = 1;
-    if(!hopHeld && (a.p.footF.contact||a.p.footB.contact)){
-      a.p.pelvis.py = a.p.pelvis.y + 7; a.p.chest.py = a.p.chest.y + 7;
-      a.p.head.py = a.p.head.y + 7;
-      spawnDust(a.p.pelvis.x, FLOOR-2, 5, a.laneZ);
-    }
+  if(hop){ // tuck legs (no jumping allowed)
+    o[2] = 0.9; o[4] = 0.9; o[1] = -0.7; o[3] = -0.7;
   }
   hopHeld = !!hop;
   return o;
@@ -1561,7 +1553,7 @@ function render(){
 function findFollowedIdx(){ return followedIdx; }
 
 /* ---------------- Brain viz + graph ---------------- */
-const MUSCLE_LABELS = ['TORSO','HIP·F','KNEE·F','HIP·B','KNEE·B','SHLD·F','ELB·F','SHLD·B','ELB·B','PUSH'];
+const MUSCLE_LABELS = ['TORSO','HIP·F','KNEE·F','HIP·B','KNEE·B','SHLD·F','ELB·F','SHLD·B','ELB·B','SPARE'];
 const muscleEls = [];
 (function buildMuscleBars(){
   const wrap = document.getElementById('muscleBars');
