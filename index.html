@@ -115,7 +115,7 @@
       <b style="color:#ffc300">Job pipeline:</b> 1️⃣ GRILL (left) → 2️⃣ FRYER (right) → 3️⃣ COUNTER (middle) = 💵 paid!
       The glowing beacon shows where the watched worker must go next.<br>
       <b style="color:#2ec4b6">Human mode:</b> take over the watched ragdoll (click red or blue in the 3D scene to pick who you watch/drive) — <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> walk,
-      <kbd>W</kbd>/<kbd>Space</kbd> tuck legs, <kbd>S</kbd> crouch. Nobody jumps here. Can you beat the AI?<br>They start knowing <b>nothing</b> and get smart slowly — a few secretly-tested mutant brains each shift, one small step at a time. Smooth movement pays: delivering standing tall earns a style bonus!
+      <kbd>W</kbd>/<kbd>Space</kbd> tuck legs, <kbd>S</kbd> crouch. Nobody jumps here. Can you beat the AI?<br>They start knowing <b>nothing</b> and get smart slowly — a few secretly-tested mutant brains each shift, one small step at a time. Smooth movement pays: delivering standing tall earns a style bonus! 🥊 Careful — 30% of customers who wait too long will fight your worker instead of leaving!
     </p>
   </section>
 
@@ -543,6 +543,35 @@ function serveCustomer(a){
   if(!milestone.serve){ milestone.serve=true; logMsg('🎉 <b>First customer served this generation!</b> The workers are learning the job!'); }
   setTimeout(()=>{ if(customers.length<3) spawnCustomer(); }, 1200);
 }
+function shoveWorker(a, dir){
+  for(const pt of a.list){
+    pt.px -= dir*4.2;
+    pt.py += 1.6;
+  }
+  a.p.chest.px -= dir*2;
+  a.p.head.px -= dir*4.5; a.p.head.py += 1;
+  spawnDust(a.p.pelvis.x, FLOOR-2, 6, a.laneZ);
+  sfx('thud');
+}
+function updateFight(c){
+  const a = agents[c.fightId];
+  if(!a){ c.state='leave'; c.angry=true; return; }
+  c.fightT++;
+  const dx = a.p.pelvis.x - c.x;
+  const dir = Math.sign(dx)||1;
+  if(Math.abs(dx) > 34){
+    c.x += dir*Math.min(Math.abs(dx), 2.8);
+  } else if(c.fightT-(c.lastShove||0) >= 28 && (c.shoves||0)<3){
+    c.lastShove=c.fightT; c.shoves=(c.shoves||0)+1;
+    shoveWorker(a, dir);
+    floatText(a.p.pelvis.x, a.p.pelvis.y-80, '🥊 POW!', '#ff8fa3', a.laneZ);
+    if(c.shoves>=3){
+      c.state='leave'; c.angry=true;
+      logMsg('🥊 The angry customer beat up <b>'+a.name+'</b> and stormed out!');
+    }
+  }
+  if(c.fightT>420){ c.state='leave'; c.angry=true; }
+}
 function updateCustomers(){
   for(const c of customers){
     c.t += 0.12;
@@ -552,11 +581,25 @@ function updateCustomers(){
       else { c.state='wait'; }
       if(c.state==='wait'){
         c.patience--;
-        if(c.patience<=0){ c.state='leave'; c.angry=true; floatText(c.x,FLOOR-185,'😤 too slow!','#ff8fa3',185); logMsg('A customer stormed out — too slow! 😤'); }
+        if(c.patience<=0){
+          if(Math.random()<0.30 && agents.length){
+            // 30%: instead of leaving, this customer picks a fight with a worker!
+            let nearest=agents[0];
+            for(const a of agents) if(Math.abs(a.p.pelvis.x-c.x)<Math.abs(nearest.p.pelvis.x-c.x)) nearest=a;
+            c.state='fight'; c.fightId=nearest.id; c.fightT=0; c.shoves=0; c.lastShove=0;
+            floatText(c.x,FLOOR-185,'🥊😤 FIGHT!','#ff8fa3',185);
+            logMsg('🥊 A furious customer is fighting <b>'+nearest.name+'</b> — waited too long for food!');
+            sfx('thud');
+          } else {
+            c.state='leave'; c.angry=true; floatText(c.x,FLOOR-185,'😤 too slow!','#ff8fa3',185); logMsg('A customer stormed out — too slow! 😤');
+          }
+        }
       }
     } else if(c.state==='eat'){
       c.t += 0.004;
       if(c.t > 3.2){ c.state='leave'; }
+    } else if(c.state==='fight'){
+      updateFight(c);
     } else if(c.state==='leave'){
       c.x += 2.2;
     }
@@ -1196,7 +1239,7 @@ function updateCustomer(c){
   let parts=customerPartsById[c.id];
   if(!parts){ parts=buildCustomer(c); customerPartsById[c.id]=parts; }
   const z=185, bx=-(c.x-640);
-  const walking=(c.state==='enter'||c.state==='leave');
+  const walking=(c.state==='enter'||c.state==='leave'||c.state==='fight');
   const walk=walking?Math.sin(c.t*7)*9:0;
   const bob=Math.sin(c.t*3)*1.4;
   const hipC=new THREE.Vector3(bx,44+bob,z), shoC=new THREE.Vector3(bx,88+bob,z);
@@ -1210,7 +1253,14 @@ function updateCustomer(c){
   parts.shoeL.position.set(footL.x-3,4,footL.z-2); parts.shoeL.rotation.set(0,yawC,0);
   parts.shoeR.position.set(footR.x-3,4,footR.z-2); parts.shoeR.rotation.set(0,yawC,0);
   // arms swing opposite
-  const handL=new THREE.Vector3(bx-19,52+bob+walk*0.5,z+3), handR=new THREE.Vector3(bx+19,52+bob-walk*0.5,z+3);
+  let handL=new THREE.Vector3(bx-19,52+bob+walk*0.5,z+3), handR=new THREE.Vector3(bx+19,52+bob-walk*0.5,z+3);
+  if(c.state==='fight'){
+    const tw=agents[c.fightId];
+    const wd=(tw?Math.sign((-(tw.p.pelvis.x-640))-bx):1)||1;
+    const punch=Math.sin(tickCount*0.45)>0?14:0;
+    handR=new THREE.Vector3(bx+wd*(22+punch), 76+bob+(punch?-6:6), z+3);
+    handL=new THREE.Vector3(bx-wd*11, 58+bob, z+3);
+  }
   const midL=new THREE.Vector3().addVectors(new THREE.Vector3(bx-12,shoC.y-4,z),handL).multiplyScalar(0.5);
   const midR=new THREE.Vector3().addVectors(new THREE.Vector3(bx+12,shoC.y-4,z),handR).multiplyScalar(0.5);
   placeLimb(parts.armUpL, new THREE.Vector3(bx-12,shoC.y-4,z), midL);
