@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://timbukto.github.io/burger-barn-ai/sitemap.xml

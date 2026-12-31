@@ -1,6 +1,6 @@
 # 🍔 Burger Barn AI
 
-Twelve ragdoll workers with neural-network brains learn — from scratch — how to move and work a fast-food restaurant: grill the burger, fry the fries, deliver to the counter, earn money. Fittest brains breed the next generation.
+Twelve **3D** ragdoll workers (red team vs blue team, googly eyes, expressive faces) with neural-network brains learn — from scratch — how to move and work a fast-food restaurant: grill the burger, fry the fries, deliver to the counter, earn money. Fittest brains breed the next generation.
 
 **Play:** https://timbukto.github.io/burger-barn-ai/
 
