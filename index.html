@@ -145,7 +145,7 @@
       <b style="color:#facc15">🧬 Sit back and watch:</b> the blue AI hunts the big red 👑 BOSS, round after round, evolving each time.
       <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form (sloooowwww…)</span><span class="gene">🎨 New look every evolution</span><br>
       After each round, 6 mutant bodies secretly spar against a ghost replay of the boss's last round — the winner becomes the new AI.
-      The boss is just a boxer (bigger, stronger, more HP) and never evolves — he <b>HUNTS the AI down</b> 👑, and <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b> — but if the AI keeps losing to the same phase, the boss slowly <b>weakens</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠. Press <kbd>F</kbd> or the ⛶ button for full screen.
+      The boss is just a boxer (bigger, stronger, more HP) and never evolves — he <b>HUNTS the AI down</b> 👑, and <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b> — and at the top phases he becomes a <b>MEGA MONSTER</b> 👹 — but if the AI keeps losing to the same phase, the boss slowly <b>weakens</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠. Press <kbd>F</kbd> or the ⛶ button for full screen.
     </p>
   </section>
 
@@ -467,7 +467,9 @@ function weightClass(bd){
   return 'Super Heavy';
 }
 function titleFor(bd, isBoss){
-  if(isBoss){   // 👑 the boss gets boss titles, never monster ones
+  if(isBoss){   // 👑 the boss gets boss titles — until the top phases 👹
+    if(bossPhase>=12) return '“👹 MEGA MONSTER BOSS”';
+    if(bossPhase>=11) return '“👹 MONSTER BOSS”';
     if(bd.bulk>=2.7) return '“👑 FINAL BOSS”';
     if(bd.bulk>=2.3) return '“👑 SUPER BOSS”';
     if(bd.bulk>=2.05) return '“👑 MEGA BOSS”';
@@ -622,6 +624,7 @@ function bossPhaseUp(){
   bossPhase++;
   bossWeaken = 0;             // fresh phase = full strength again
   applyBossBody();
+  if(bossPhase>=10) bossInd.look = rollLook();   // 👹 mega-monster skin re-rolls at top phases
   saveBossState();
   if(bout && bout.live && !silentSim){
     logMsg('👑 <b>BOSS PHASE '+bossPhase+'!</b> He lost… and came back tougher: <b>'+bossPhaseHP(bossPhase).toLocaleString()+' HP</b>!'+(bossPhase>=BOSS_MAX_PHASE?' 🔥 MAX PHASE — 10,000 HP!':''));
@@ -716,7 +719,7 @@ function createFighter(ind, corner){
     p.kneeX = P(x+facing*2, kneeYF+1, 6, 1.4, 'limb');
     p.footX = P(x+facing*5, footY, 6, 1.6, 'limb');
   }
-  if(d.monster>=2 && corner===1){   // tails are for the AI monster only — the boss stays a plain boxer
+  if((d.monster>=2 && corner===1) || (corner===0 && bossPhase>=11)){   // tails: AI monster — or the boss in MEGA MONSTER form 👹
     p.tailA = P(x-facing*10, pelvisY+3, 6, 1.3, 'limb');
     p.tailB = P(x-facing*25, pelvisY+11, 5, 1.5, 'limb');
     p.tailC = P(x-facing*38, pelvisY+23, 4, 1.7, 'limb');
@@ -1689,7 +1692,8 @@ function drawFighter(a, b){
     : { main:'#2f6df6', dark:'#1d4ed8', darker:'#172554', light:'#93c5fd' };
   const rear = pal.dark;
   const lk = ind.look || {};
-  const dMon = a.corner===1 ? d.monster : 0;   // monster looks belong to the blue AI only, never the boss
+  const bossMega = a.corner===0 ? clamp(bossPhase-9, 0, 3) : 0;   // 👹 boss phases 10/11/12 = mutant / monster / MEGA MONSTER form
+  const dMon = a.corner===1 ? d.monster : bossMega;
   const mScale = 1 + 0.17*dMon;                // monsters LOOK bigger + more buff than the boss (draw-only)
   if(dMon>=2 && lk.tint){ // 🦎 monster SKIN CHANGES every evolution: body tinted toward this version's skin colour
     pal.main = mixHex(pal.main, lk.tint, 0.45);
@@ -1824,7 +1828,7 @@ function drawFighter(a, b){
     dot(ha.x, ha.y, fistDraw, C.glove);
     dot(ha.x-fistDraw*0.3, ha.y-fistDraw*0.35, fistDraw*0.42, C.gloveDk);
     dot(ha.x-fistDraw*0.32, ha.y-fistDraw*0.38, fistDraw*0.20, 'rgba(255,255,255,0.75)');
-    if(a.corner===1 && a.d.monster>=2){ // monster claws on every glove (AI only)
+    if(dMon>=2){ // monster claws on every glove (AI monster or MEGA MONSTER boss)
       ctx.fillStyle='#f5f5f4';
       for(const dy of [-0.45,0,0.45]){
         const cx=ha.x+a.facing*fistDraw*0.95, cy=ha.y+dy*fistDraw;
@@ -2349,7 +2353,7 @@ function frame(){
       if(!silentSim && bout && bout.live){
         const a = bout.agents[irnd(0,1)];
         if(Math.random()<0.06 && (a.stunTicks>0 || a.hp<a.maxHP*0.4)) spawnSweat(a.p.head.x, a.p.head.y-6, 1);
-        if(a.corner===1 && a.d.monster>=2 && Math.random()<0.4) particles.push({x:a.p.pelvis.x+rnd(-16,16), y:a.p.pelvis.y+rnd(-34,10), vx:rnd(-0.3,0.3), vy:rnd(-1.7,-0.8), life:rnd(16,30), max:30, color: Math.random()<0.5?'#fb923c':'#ef4444', size:rnd(3,6), type:'dot'});
+        if(((a.corner===1 && a.d.monster>=2) || (a.corner===0 && bossPhase>=11)) && Math.random()<0.4) particles.push({x:a.p.pelvis.x+rnd(-16,16), y:a.p.pelvis.y+rnd(-34,10), vx:rnd(-0.3,0.3), vy:rnd(-1.7,-0.8), life:rnd(16,30), max:30, color: Math.random()<0.5?'#fb923c':'#ef4444', size:rnd(3,6), type:'dot'});
       }
     }
   }
