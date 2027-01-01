@@ -143,9 +143,9 @@
 
     <p class="hint">
       <b style="color:#facc15">🧬 Sit back and watch:</b> the blue AI hunts the big red 👑 BOSS, round after round, evolving each time.
-      <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form (sloooowwww…)</span><span class="gene">🎨 New look every evolution</span><br>
+      <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form (sloooowwww…)</span><span class="gene">👹 OMEGA MEGA MONSTER (blue final form)</span><span class="gene">🎨 New look every evolution</span><br>
       After each round, 6 mutant bodies secretly spar against a ghost replay of the boss's last round — the winner becomes the new AI.
-      The boss is just a boxer (bigger, stronger, more HP) and never evolves — he <b>HUNTS the AI down</b> 👑, and <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b> — and at the top phases he becomes a <b>MEGA MONSTER</b> 👹 — but if the AI keeps losing to the same phase, the boss slowly <b>weakens</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠. Press <kbd>F</kbd> or the ⛶ button for full screen.
+      The boss is just a boxer (bigger, stronger, more HP) and never evolves — he <b>HUNTS the AI down</b> 👑, and <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b> — but if the AI keeps losing to the same phase, the boss slowly <b>weakens</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠. Press <kbd>F</kbd> or the ⛶ button for full screen.
     </p>
   </section>
 
@@ -454,7 +454,7 @@ function derived(bd){
     reachCm: Math.round(58*bd.arm*s + bd.fist*7),
     weightKg: Math.round(46*bd.bulk*s*s),
     extraArm: bd.extraArm>0.5, extraLeg: bd.extraLeg>0.5, doubleArm: bd.doubleArm>0.5,
-    monster, monsterScore:mScore,
+    monster, monsterScore:mScore, omega: mScore>=3.0,
   };
 }
 function geneNorm(k,v){ const m=GENE_META[k]; return clamp((v-m.min)/(m.max-m.min),0,1); }
@@ -467,15 +467,14 @@ function weightClass(bd){
   return 'Super Heavy';
 }
 function titleFor(bd, isBoss){
-  if(isBoss){   // 👑 the boss gets boss titles — until the top phases 👹
-    if(bossPhase>=12) return '“👹 MEGA MONSTER BOSS”';
-    if(bossPhase>=11) return '“👹 MONSTER BOSS”';
+  if(isBoss){   // 👑 the boss gets boss titles, never monster ones
     if(bd.bulk>=2.7) return '“👑 FINAL BOSS”';
     if(bd.bulk>=2.3) return '“👑 SUPER BOSS”';
     if(bd.bulk>=2.05) return '“👑 MEGA BOSS”';
     return '“THE WALL”';
   }
   const ml = derived(bd).monster;
+  if(derived(bd).monsterScore>=3.0) return '“👹 OMEGA MEGA MONSTER”';
   if(ml>=3) return '“👹 MEGA-MONSTER”';
   if(ml===2) return '“🦖 THE MONSTER”';
   if(ml===1) return '“🧟 MUTANT”';
@@ -498,7 +497,8 @@ function titleFor(bd, isBoss){
 }
 function bodyTags(bd){
   const t=[];
-  if(derived(bd).monster>=2) t.push('👹 monster form!');
+  if(derived(bd).omega) t.push('👹 OMEGA MEGA MONSTER!');
+  else if(derived(bd).monster>=2) t.push('👹 monster form!');
   else if(derived(bd).monster===1) t.push('🧟 mutant');
   if(bd.doubleArm>0.5) t.push('🦾🦾 4 arms!');
   else if(bd.extraArm>0.5) t.push('🦾 extra arm!');
@@ -624,7 +624,6 @@ function bossPhaseUp(){
   bossPhase++;
   bossWeaken = 0;             // fresh phase = full strength again
   applyBossBody();
-  if(bossPhase>=10) bossInd.look = rollLook();   // 👹 mega-monster skin re-rolls at top phases
   saveBossState();
   if(bout && bout.live && !silentSim){
     logMsg('👑 <b>BOSS PHASE '+bossPhase+'!</b> He lost… and came back tougher: <b>'+bossPhaseHP(bossPhase).toLocaleString()+' HP</b>!'+(bossPhase>=BOSS_MAX_PHASE?' 🔥 MAX PHASE — 10,000 HP!':''));
@@ -719,10 +718,15 @@ function createFighter(ind, corner){
     p.kneeX = P(x+facing*2, kneeYF+1, 6, 1.4, 'limb');
     p.footX = P(x+facing*5, footY, 6, 1.6, 'limb');
   }
-  if((d.monster>=2 && corner===1) || (corner===0 && bossPhase>=11)){   // tails: AI monster — or the boss in MEGA MONSTER form 👹
+  if(d.monster>=2 && corner===1){   // tails are for the AI monster only — the boss stays a plain boxer
     p.tailA = P(x-facing*10, pelvisY+3, 6, 1.3, 'limb');
     p.tailB = P(x-facing*25, pelvisY+11, 5, 1.5, 'limb');
     p.tailC = P(x-facing*38, pelvisY+23, 4, 1.7, 'limb');
+  }
+  if(corner===1 && d.omega){   // 👹 OMEGA MEGA MONSTER: a SECOND tail
+    p.tail2A = P(x-facing*10, pelvisY+9, 6, 1.3, 'limb');
+    p.tail2B = P(x-facing*24, pelvisY+19, 5, 1.5, 'limb');
+    p.tail2C = P(x-facing*36, pelvisY+33, 4, 1.7, 'limb');
   }
   const cons = [];
   link(cons, p.pelvis, p.chest, dist2(p.pelvis,p.chest), 1);
@@ -754,6 +758,11 @@ function createFighter(ind, corner){
     link(cons, p.pelvis, p.tailA, dist2(p.pelvis,p.tailA), 0.85);
     link(cons, p.tailA, p.tailB, 16, 0.7);
     link(cons, p.tailB, p.tailC, 15, 0.6);
+  }
+  if(p.tail2A){
+    link(cons, p.pelvis, p.tail2A, dist2(p.pelvis,p.tail2A), 0.85);
+    link(cons, p.tail2A, p.tail2B, 16, 0.7);
+    link(cons, p.tail2B, p.tail2C, 15, 0.6);
   }
   return {
     ind, corner, facing, p, cons, list: Object.values(p), d, bd,
@@ -1479,6 +1488,11 @@ function evolveAI(){
   const newM2 = derived(aiInd.body).monster;
   const lkDesc = describeLook(aiInd.look, newM2);
   if(lkDesc) logMsg('🎨 <b>New look!</b> '+lkDesc+'!');
+  if(derived(prev.body).monsterScore < 3.0 && derived(aiInd.body).monsterScore >= 3.0){
+    logMsg('👹 <b>OMEGA MEGA MONSTER!</b> The blue AI has become the ultimate monster — huge, four-armed and unstoppable-looking! 🧌');
+    floatText(W/2, 210, '👹 OMEGA MEGA MONSTER!', '#fb7185');
+    sfx('ko');
+  }
   if(newM2>derived(prev.body).monster){
     logMsg(newM2>=3 ? '👹 <b>MEGA-MONSTER FORM!</b> The AI has gone full monster! 🧌' : '🧌 <b>THE AI IS BECOMING A MONSTER!</b> Watch the horns grow…');
     floatText(W/2, 210, newM2>=3?'👹 MEGA-MONSTER!':'🧌 MONSTER FORM!', '#fb7185');
@@ -1692,12 +1706,12 @@ function drawFighter(a, b){
     : { main:'#2f6df6', dark:'#1d4ed8', darker:'#172554', light:'#93c5fd' };
   const rear = pal.dark;
   const lk = ind.look || {};
-  const bossMega = a.corner===0 ? clamp(bossPhase-9, 0, 3) : 0;   // 👹 boss phases 10/11/12 = mutant / monster / MEGA MONSTER form
-  const dMon = a.corner===1 ? d.monster : bossMega;
-  const mScale = 1 + 0.17*dMon;                // monsters LOOK bigger + more buff than the boss (draw-only)
+  const dMon = a.corner===1 ? d.monster : 0;   // monster looks belong to the blue AI only — the boss stays boss 👑
+  const isOmega = a.corner===1 && d.omega;   // 👹 OMEGA MEGA MONSTER: the blue AI's ultimate form
+  const mScale = 1 + 0.17*dMon + (isOmega ? 0.38 : 0);   // monsters LOOK bigger + more buff than the boss (draw-only)
   if(dMon>=2 && lk.tint){ // 🦎 monster SKIN CHANGES every evolution: body tinted toward this version's skin colour
-    pal.main = mixHex(pal.main, lk.tint, 0.45);
-    pal.dark = mixHex(pal.dark, lk.tint, 0.35);
+    pal.main = mixHex(pal.main, lk.tint, isOmega ? 0.65 : 0.45);
+    pal.dark = mixHex(pal.dark, lk.tint, isOmega ? 0.55 : 0.35);
   }
   // shadow
   ctx.fillStyle='rgba(20,30,60,0.35)';
@@ -1730,6 +1744,13 @@ function drawFighter(a, b){
     } else {
       ctx.beginPath(); ctx.moveTo(p.tailC.x,p.tailC.y); ctx.lineTo(p.tailC.x-a.facing*12,p.tailC.y-6); ctx.lineTo(p.tailC.x-a.facing*12,p.tailC.y+6); ctx.closePath(); ctx.fill();
     }
+  }
+  if(p.tail2A){ // 👹 OMEGA second tail
+    seg(p.pelvis.x,p.pelvis.y+4,p.tail2A.x,p.tail2A.y, 8, pal.dark);
+    seg(p.tail2A.x,p.tail2A.y,p.tail2B.x,p.tail2B.y, 6, pal.dark);
+    seg(p.tail2B.x,p.tail2B.y,p.tail2C.x,p.tail2C.y, 5, lk.tint||pal.main);
+    dot(p.tail2C.x,p.tail2C.y, 7, lk.tint||pal.darker);
+    dot(p.tail2C.x,p.tail2C.y, 3.5, '#f5f5f4');
   }
   if(a.corner===0){ // 👑 boss cape — only the red cube gets boss gear!
     const sway=Math.sin(globalTick*0.09+a.phase)*4;
@@ -1841,7 +1862,7 @@ function drawFighter(a, b){
   if(p.haX) drawGlove(p.haX,p.elX, Math.hypot(p.haX.x-p.haX.px, p.haX.y-p.haX.py));
   if(p.haY) drawGlove(p.haY,p.elY, Math.hypot(p.haY.x-p.haY.px, p.haY.y-p.haY.py));
   // head: bald CUBE in corner colour — no hair, no ears, no mouth, only googly eyes
-  const hr=(d.headR+1.5)*(1+0.13*dMon)*(lk.headJitter||1);
+  const hr=(d.headR+1.5)*(1+0.13*dMon+(isOmega?0.22:0))*(lk.headJitter||1);
   const hcolBase = a.corner===0 ? '#e63946' : '#2f6df6';
   const hcol = (dMon>=2 && lk.tint) ? mixToHex(hcolBase, lk.tint, 0.5) : hcolBase;   // 🧌 monster HEAD skin changes colour too!
   const hx=p.head.x, hy=p.head.y;
@@ -2353,7 +2374,7 @@ function frame(){
       if(!silentSim && bout && bout.live){
         const a = bout.agents[irnd(0,1)];
         if(Math.random()<0.06 && (a.stunTicks>0 || a.hp<a.maxHP*0.4)) spawnSweat(a.p.head.x, a.p.head.y-6, 1);
-        if(((a.corner===1 && a.d.monster>=2) || (a.corner===0 && bossPhase>=11)) && Math.random()<0.4) particles.push({x:a.p.pelvis.x+rnd(-16,16), y:a.p.pelvis.y+rnd(-34,10), vx:rnd(-0.3,0.3), vy:rnd(-1.7,-0.8), life:rnd(16,30), max:30, color: Math.random()<0.5?'#fb923c':'#ef4444', size:rnd(3,6), type:'dot'});
+        if(a.corner===1 && a.d.monster>=2 && Math.random()<0.4) particles.push({x:a.p.pelvis.x+rnd(-16,16), y:a.p.pelvis.y+rnd(-34,10), vx:rnd(-0.3,0.3), vy:rnd(-1.7,-0.8), life:rnd(16,30), max:30, color: Math.random()<0.5?'#fb923c':'#ef4444', size:rnd(3,6), type:'dot'});
       }
     }
   }
