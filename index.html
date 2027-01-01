@@ -114,6 +114,7 @@
     gloves, but still just a boxer. After every round the AI <b>evolves its body</b> — grow taller, longer arms, giant
     fists, more bulk… even a whole <b>extra arm or extra leg</b> if that wins fights — push it to extremes and it turns into a horned, fanged <b>MONSTER</b> 👹 with a <b>brand-new look every evolution</b> — mutating its brain too, testing
     mutant bodies against a ghost replay of the boss. Round by round, evolution tries to dethrone it.</p>
+  <a class="oldlink" href="bio-jar.html">🧪 New game: Bio Jar monsters →</a>
   <a class="oldlink" href="burger-barn.html">🍔 Old game: Burger Barn AI →</a>
 </header>
 
@@ -143,9 +144,9 @@
 
     <p class="hint">
       <b style="color:#facc15">🧬 Sit back and watch:</b> the blue AI hunts the big red 👑 BOSS, round after round, evolving each time.
-      <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form (sloooowwww…)</span><span class="gene">👹 OMEGA MEGA MONSTER (blue final form)</span><span class="gene">🎨 New look every evolution</span><br>
+      <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form (∞ evo)</span><span class="gene">👹 OMEGA MEGA MONSTER (blue final form)</span><span class="gene">🎨 New look every evolution</span><br>
       After each round, 6 mutant bodies secretly spar against a ghost replay of the boss's last round — the winner becomes the new AI.
-      The boss is just a boxer (bigger, stronger, more HP) and never evolves — he <b>HUNTS the AI down</b> 👑, and <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b> — but if the AI keeps losing to the same phase, the boss keeps <b>weakening without limit</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠. Press <kbd>F</kbd> or the ⛶ button for full screen.
+      The boss is just a boxer (bigger, stronger, more HP) and never evolves — he <b>HUNTS the AI down</b> 👑, and <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher past <b>10,000 HP</b> — phases are <b>INFINITE</b>! — but if the AI keeps losing to the same phase, the boss keeps <b>weakening without limit</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠. Press <kbd>F</kbd> or the ⛶ button for full screen.
     </p>
   </section>
 
@@ -209,7 +210,7 @@
     </div>
   </aside>
 </main>
-<footer>Ragdoll Boxing AI — one blue AI evolving forever to dethrone the red boss cube. Its current body and brain auto-save in your browser (localStorage), so it remembers the boss between visits — unless you reset it to v1. &nbsp;·&nbsp; <a href="burger-barn.html">🍔 Burger Barn AI</a></footer>
+<footer>Ragdoll Boxing AI — one blue AI evolving forever to dethrone the red boss cube. Its current body and brain auto-save in your browser (localStorage), so it remembers the boss between visits — unless you reset it to v1. &nbsp;·&nbsp; <a href="bio-jar.html">🧪 Bio Jar monsters</a> · <a href="burger-barn.html">🍔 Burger Barn AI</a></footer>
 
 <script>
 "use strict";
@@ -564,7 +565,11 @@ const BALANCED_BODY = {height:1.00, arm:1.00, fist:1.10, leg:1.00, bulk:1.00, po
    bigger body, more HP, climbing until 10,000 HP (phase 12 = MAX). */
 const BASE_BOSS_BODY = {height:1.26, arm:1.20, fist:2.25, leg:1.00, bulk:1.95, power:1.95, speed:0.85};
 const BOSS_MAX_PHASE = 12, BOSS_MAX_HP = 10000;
-function bossPhaseHP(ph){ return Math.min(BOSS_MAX_HP, Math.round(300*Math.pow(1.5, ph-1))); }
+function bossPhaseHP(ph){
+  // ♾️ INFINITE phases: exponential to 10,000 HP at Phase 12, then +2,000/phase forever
+  if(ph<=12) return Math.min(BOSS_MAX_HP, Math.round(300*Math.pow(1.5, ph-1)));
+  return BOSS_MAX_HP + (ph-12)*2000;
+}
 function scaledBossBody(ph){
   const t = ph-1;
   return {
@@ -585,9 +590,9 @@ function loadBossState(){
     const raw = localStorage.getItem(PHASE_KEY);
     if(!raw) return;
     const n = parseInt(raw,10);
-    if(!isNaN(n) && raw.trim() === String(n)){ bossPhase = clamp(n,1,BOSS_MAX_PHASE); return; }   // old plain-number save
+    if(!isNaN(n) && raw.trim() === String(n)){ bossPhase = Math.max(1,n); return; }   // old plain-number save
     const d = JSON.parse(raw);
-    bossPhase = clamp(d.p||1, 1, BOSS_MAX_PHASE);
+    bossPhase = Math.max(1, d.p||1);   // ♾️ infinite phases — no upper clamp
     bossWeaken = Math.max(0, d.w||0);   // unlimited weakening stacks
   }catch(e){}
 }
@@ -619,13 +624,12 @@ function bossWeakenStep(){
   }
 }
 function bossPhaseUp(){
-  if(bossPhase>=BOSS_MAX_PHASE) return;
-  bossPhase++;
+  bossPhase++;   // ♾️ infinite — no phase cap
   bossWeaken = 0;             // fresh phase = full strength again
   applyBossBody();
   saveBossState();
   if(bout && bout.live && !silentSim){
-    logMsg('👑 <b>BOSS PHASE '+bossPhase+'!</b> He lost… and came back tougher: <b>'+bossPhaseHP(bossPhase).toLocaleString()+' HP</b>!'+(bossPhase>=BOSS_MAX_PHASE?' 🔥 MAX PHASE — 10,000 HP!':''));
+    logMsg('👑 <b>BOSS PHASE '+bossPhase+'!</b> He lost… and came back tougher: <b>'+bossPhaseHP(bossPhase).toLocaleString()+' HP</b>!'+(bossPhase===12?' 🔥 10,000 HP — phases are INFINITE now!':''));
     floatText(W/2, 210, '👑 BOSS PHASE '+bossPhase+'!', '#fca5a5');
     sfx('ko');
   }
@@ -649,7 +653,7 @@ function rookieAI(){
 /* Old saves may contain a turbo-grown instant monster. Tone them down on
    load to what their version has honestly earned (slow pacing, retroactive). */
 function capMonsterToPace(body, version){
-  const maxScore = 0.16*Math.max(0,(version||1)-1) + 0.1;
+  const maxScore = 2.2;   // old instant-monster saves tone down to mega level, then evolve infinitely from there ♾️
   let b = {...body};
   if(b.extraArm>0.5 && maxScore < 1.6) b.extraArm = 0;
   if(b.extraLeg>0.5 && maxScore < 2.6) b.extraLeg = 0;
@@ -1447,22 +1451,8 @@ function evolveAI(){
     for(const k of ['doubleArm','extraLeg','extraArm']){
       if(derived(aiInd.body).monster > prevLevel + 1 && gained(k)) aiInd.body[k] = prev.body[k]||0;
     }
-    // 🐢 hard version cap: monster score can never outrun the version number,
-    // so even Turbo Evo x10 grows the monster sloooowly (mega only ~v15+).
-    {
-      const maxByVersion = 0.16*Math.max(0, aiInd.version-1);
-      let guard2 = 0;
-      while(derived(aiInd.body).monsterScore > maxByVersion && guard2++ < 6){
-        if(guard2 <= 3){
-          const nb = {...aiInd.body};
-          for(const k of ['height','arm','fist','leg','bulk','power','speed']) nb[k] = lerp(prev.body[k], aiInd.body[k], 0.55);
-          aiInd.body = clampBody(nb);
-        } else {
-          const k = ['doubleArm','extraLeg','extraArm'][guard2-4];
-          if(k && gained(k)) aiInd.body[k] = prev.body[k]||0; else break;
-        }
-      }
-    }
+    // ♾️ INFINITE evolution: no version cap — the AI can keep growing forever
+    // (per-evolution gains above stay small, so it still creeps upward).
   }
   aiInd.wins = prev.wins; aiInd.losses = prev.losses; aiInd.kos = prev.kos; aiInd.draws = prev.draws;
   aiInd.totalDamage = prev.totalDamage;
