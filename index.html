@@ -140,7 +140,7 @@
 
     <p class="hint">
       <b style="color:#facc15">🧬 Sit back and watch:</b> the blue AI hunts the big red 👑 BOSS, round after round, evolving each time.
-      <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin changes every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form</span><span class="gene">🎨 New look every evolution</span><br>
+      <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form</span><span class="gene">🎨 New look every evolution</span><br>
       After each round, 6 mutant bodies secretly spar against a ghost replay of the boss's last round — the winner becomes the new AI.
       The boss is just a boxer (bigger, stronger, more HP) and never evolves; only the blue AI does. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠.
     </p>
@@ -265,6 +265,13 @@ function mixHex(a, b, t){
   const g=Math.round(((na>>8)&255)*(1-t)+((nb>>8)&255)*t);
   const bl=Math.round((na&255)*(1-t)+(nb&255)*t);
   return 'rgb('+r+','+g+','+bl+')';
+}
+function mixToHex(a, b, t){
+  const na=parseInt(a.slice(1),16), nb=parseInt(b.slice(1),16);
+  const r=Math.round(((na>>16)&255)*(1-t)+((nb>>16)&255)*t);
+  const g=Math.round(((na>>8)&255)*(1-t)+((nb>>8)&255)*t);
+  const bl=Math.round((na&255)*(1-t)+(nb&255)*t);
+  return '#'+((1<<24)+(r<<16)+(g<<8)+bl).toString(16).slice(1);
 }
 function shade(hex, f){
   const n = parseInt(hex.slice(1),16);
@@ -1644,7 +1651,8 @@ function drawFighter(a, b){
   if(p.haY) drawGlove(p.haY,p.elY, Math.hypot(p.haY.x-p.haY.px, p.haY.y-p.haY.py));
   // head: bald CUBE in corner colour — no hair, no ears, no mouth, only googly eyes
   const hr=(d.headR+1.5)*(1+0.13*dMon)*(lk.headJitter||1);
-  const hcol = a.corner===0 ? '#e63946' : '#2f6df6';
+  const hcolBase = a.corner===0 ? '#e63946' : '#2f6df6';
+  const hcol = (dMon>=2 && lk.tint) ? mixToHex(hcolBase, lk.tint, 0.5) : hcolBase;   // 🧌 monster HEAD skin changes colour too!
   const hx=p.head.x, hy=p.head.y;
   const ox=-a.facing*hr*0.42, oy=-hr*0.42;   // depth offset toward the back = fake 3D cube
   // back face
@@ -1695,6 +1703,25 @@ function drawFighter(a, b){
         ctx.lineTo(hx+s*hr*0.34, hy-hr-hs*0.28);
         ctx.closePath(); ctx.fill();
       }
+    }
+  }
+  if(dMon>=2){ // 🦎 head skin pattern — matches the body skin cover, re-rolled every evolution
+    if(lk.pattern===3){
+      ctx.fillStyle=lk.tint||hcol; ctx.strokeStyle='rgba(0,0,0,0.35)'; ctx.lineWidth=1.2;
+      for(const off of [[-0.45,-0.55],[0.05,-0.62],[0.5,-0.5],[-0.2,-0.25],[0.35,-0.2]]){
+        ctx.beginPath(); ctx.arc(hx+off[0]*hr, hy+off[1]*hr, hr*0.20, 0, Math.PI); ctx.fill(); ctx.stroke();
+      }
+    } else if(lk.pattern===4){
+      ctx.strokeStyle='rgba(20,10,5,0.55)'; ctx.lineWidth=1.8; ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(hx-hr*0.6,hy-hr*0.7); ctx.lineTo(hx-hr*0.2,hy-hr*0.35); ctx.lineTo(hx-hr*0.45,hy-hr*0.05); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hx+hr*0.55,hy-hr*0.6); ctx.lineTo(hx+hr*0.25,hy-hr*0.25); ctx.lineTo(hx+hr*0.5,hy+hr*0.05); ctx.stroke();
+    } else if(lk.pattern===1){
+      seg(hx-hr*0.8,hy-hr*0.45,hx+hr*0.8,hy-hr*0.55, 3.5, lk.tint||hcol);
+      seg(hx-hr*0.75,hy-hr*0.1,hx+hr*0.75,hy-hr*0.2, 3.5, lk.tint||hcol);
+    } else if(lk.pattern===2){
+      dot(hx-hr*0.45,hy-hr*0.5,hr*0.14, lk.tint||hcol);
+      dot(hx+hr*0.4,hy-hr*0.25,hr*0.11, lk.tint||hcol);
+      dot(hx+hr*0.1,hy-hr*0.68,hr*0.09, lk.tint||hcol);
     }
   }
   if(a.corner===0){ // 👑 THE BOSS crown — the blue AI never wears this!
