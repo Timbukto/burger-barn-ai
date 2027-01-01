@@ -142,7 +142,7 @@
       <b style="color:#facc15">🧬 Sit back and watch:</b> the blue AI hunts the big red 👑 BOSS, round after round, evolving each time.
       <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form</span><span class="gene">🎨 New look every evolution</span><br>
       After each round, 6 mutant bodies secretly spar against a ghost replay of the boss's last round — the winner becomes the new AI.
-      The boss is just a boxer (bigger, stronger, more HP) and never evolves; only the blue AI does. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠.
+      The boss is just a boxer (bigger, stronger, more HP) and never evolves — but <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠.
     </p>
   </section>
 
@@ -463,7 +463,13 @@ function weightClass(bd){
   if(idx < 2.35) return 'Heavyweight';
   return 'Super Heavy';
 }
-function titleFor(bd){
+function titleFor(bd, isBoss){
+  if(isBoss){   // 👑 the boss gets boss titles, never monster ones
+    if(bd.bulk>=2.4) return '“👑 FINAL BOSS”';
+    if(bd.bulk>=2.05) return '“👑 SUPER BOSS”';
+    if(bd.bulk>=1.9) return '“👑 MEGA BOSS”';
+    return '“THE WALL”';
+  }
   const ml = derived(bd).monster;
   if(ml>=3) return '“👹 MEGA-MONSTER”';
   if(ml===2) return '“🦖 THE MONSTER”';
@@ -549,11 +555,44 @@ function childName(baseName, takenNames){
   return base+' Jr. '+irnd(2,99);
 }
 const BALANCED_BODY = {height:1.00, arm:1.00, fist:1.10, leg:1.00, bulk:1.00, power:1.00, speed:1.00};
+/* 👑 BOSS PHASES: every time the boss LOSES, he enters the next phase —
+   bigger body, more HP, climbing until 10,000 HP (phase 12 = MAX). */
+const BASE_BOSS_BODY = {height:1.26, arm:1.12, fist:1.85, leg:1.00, bulk:1.75, power:1.45, speed:0.85};
+const BOSS_MAX_PHASE = 12, BOSS_MAX_HP = 10000;
+function bossPhaseHP(ph){ return Math.min(BOSS_MAX_HP, Math.round(163*Math.pow(1.5, ph-1))); }
+function scaledBossBody(ph){
+  const t = ph-1;
+  return {
+    height: Math.min(1.50, 1.26*Math.pow(1.05,t)),
+    arm:    Math.min(1.60, 1.12*Math.pow(1.07,t)),
+    fist:   Math.min(2.80, 1.85*Math.pow(1.10,t)),
+    leg:    1.00,
+    bulk:   Math.min(2.60, 1.75*Math.pow(1.12,t)),
+    power:  Math.min(2.40, 1.45*Math.pow(1.12,t)),
+    speed:  Math.max(0.65, 0.85*Math.pow(0.97,t)),
+    extraArm:0, extraLeg:0, doubleArm:0,
+  };
+}
+const PHASE_KEY = 'ragdollBoxingAI.bossPhase.v1';
+function saveBossPhase(){ try{ localStorage.setItem(PHASE_KEY, String(bossPhase)); }catch(e){} }
+function loadBossPhase(){ try{ const v=parseInt(localStorage.getItem(PHASE_KEY)||'1',10); return clamp(isNaN(v)?1:v, 1, BOSS_MAX_PHASE); }catch(e){ return 1; } }
+function clearBossPhase(){ try{ localStorage.removeItem(PHASE_KEY); }catch(e){} }
+function bossPhaseUp(){
+  if(bossPhase>=BOSS_MAX_PHASE) return;
+  bossPhase++;
+  bossInd.body = scaledBossBody(bossPhase);
+  saveBossPhase();
+  if(bout && bout.live && !silentSim){
+    logMsg('👑 <b>BOSS PHASE '+bossPhase+'!</b> He lost… and came back tougher: <b>'+bossPhaseHP(bossPhase).toLocaleString()+' HP</b>!'+(bossPhase>=BOSS_MAX_PHASE?' 🔥 MAX PHASE — 10,000 HP!':''));
+    floatText(W/2, 210, '👑 BOSS PHASE '+bossPhase+'!', '#fca5a5');
+    sfx('ko');
+  }
+}
 function makeBossInd(){
   // THE BOSS: one big red-cube boxer. Taller, bulkier, huge gloves, more HP —
   // but just a boxer: same muscles, same rules, and it never evolves.
   const ind = makeIndividual('👑 THE BOSS',
-    {height:1.26, arm:1.12, fist:1.85, leg:1.00, bulk:1.75, power:1.45, speed:0.85},
+    {...BASE_BOSS_BODY},
     gaitBrain(0.30));
   ind.skin = '#ffdbac'; ind.hair = '#2b2118';
   ind.parentName = 'the final boss (just a boxer)';
@@ -659,7 +698,7 @@ function createFighter(ind, corner){
   }
   return {
     ind, corner, facing, p, cons, list: Object.values(p), d, bd,
-    hp: d.maxHP, maxHP: d.maxHP, stamina: 100,
+    hp: corner===0 ? bossPhaseHP(bossPhase) : d.maxHP, maxHP: corner===0 ? bossPhaseHP(bossPhase) : d.maxHP, stamina: 100,
     fitness:0, damageDealt:0, damageTaken:0, punchesLanded:0, swings:0,
     knockdowns:0, timesDown:0,
     localTick:0, phase: rnd(0,6),
@@ -1021,6 +1060,7 @@ function endBout(b, winner, reason){
       if(reason==='KO'||reason==='TKO') winner.ind.kos++;
       if(loser) loser.ind.losses++;
       if(winner===B) aiWins++; else bossWins++;
+      if(winner===B) bossPhaseUp();   // 👑 every boss loss = next phase!
     } else { A.ind.draws++; B.ind.draws++; }
   }
   const wName = winner ? (winner.ind.version ? 'THE AI v'+winner.ind.version : winner.ind.name) : 'DRAW';
@@ -1175,6 +1215,7 @@ let aiInd = null;                 // THE AI — persistent, evolves every round
 let bossInd = null;               // 👑 THE BOSS — fixed super-heavyweight boxer, never evolves
 let roundNum = 0;
 let bossWins = 0, aiWins = 0;
+let bossPhase = 1;                // 👑 rises every time the boss loses (max 12 = 10,000 HP)
 let bout = null;
 let history = [];                 // one entry per AI version
 let bestEverFitness = 0, savedFlag = false;
@@ -1215,7 +1256,7 @@ function startRound(){
   };
   milestone = { punch:false, ko:false };
   floatText(W/2, 150, '🥊 ROUND '+roundNum+' — '+redInd.name+' vs THE AI v'+aiInd.version, '#facc15');
-  logMsg('🥊 <b>Round '+roundNum+':</b> <span style="color:#ff9c9c">'+escapeHtml(redInd.name)+'</span> '+titleFor(redInd.body)+' vs <span style="color:#9cc2ff">THE AI v'+aiInd.version+'</span> '+titleFor(aiInd.body)+' · 👊×'+aiInd.body.fist.toFixed(2)+' 🦒×'+aiInd.body.arm.toFixed(2)+' 🛡️×'+aiInd.body.bulk.toFixed(2));
+  logMsg('🥊 <b>Round '+roundNum+':</b> <span style="color:#ff9c9c">'+escapeHtml(redInd.name)+'</span> '+titleFor(redInd.body, true)+' vs <span style="color:#9cc2ff">THE AI v'+aiInd.version+'</span> '+titleFor(aiInd.body)+' · 👊×'+aiInd.body.fist.toFixed(2)+' 🦒×'+aiInd.body.arm.toFixed(2)+' 🛡️×'+aiInd.body.bulk.toFixed(2));
   sfx('bell');
   updateHUD(); updateInspector(); updateLineage();
 }
@@ -1852,7 +1893,7 @@ function drawBoutHUD(b){
     const tx = flip? x+barW : x;
     ctx.fillText(a.ind.name+(a.ind.version?' v'+a.ind.version:'')+'  '+Math.max(0,Math.ceil(a.hp))+' HP', tx, y-14);
     ctx.font='700 11px Arial'; ctx.fillStyle='#9aa7c7';
-    ctx.fillText(a.ind.wins+'W-'+a.ind.losses+'L · '+a.ind.kos+' KO · '+titleFor(a.ind.body), tx, y+34> y+44? y+34:y+34);
+    ctx.fillText((a.corner===0 ? 'PHASE '+bossPhase+' · ' : '')+a.ind.wins+'W-'+a.ind.losses+'L · '+a.ind.kos+' KO · '+titleFor(a.ind.body, a.corner===0), tx, y+34> y+44? y+34:y+34);
   };
   drawBar(24, 40, A, false);
   drawBar(W-24-barW, 40, B, true);
@@ -2133,7 +2174,7 @@ let lastHudUpdate = 0;
 function updateHUD(){
   document.getElementById('hudRound').textContent = Math.max(1, roundNum);
   document.getElementById('hudScore').textContent = aiWins+' – '+bossWins;
-  document.getElementById('hudRed').textContent = bout ? bout.agents[0].ind.name : '👑 THE BOSS';
+  document.getElementById('hudRed').textContent = (bout ? bout.agents[0].ind.name : '👑 THE BOSS') + (bossPhase>1 ? ' · PH'+bossPhase : '');
   document.getElementById('hudBlue').textContent = aiInd ? ('THE AI v'+aiInd.version) : '—';
   document.getElementById('hudFit').textContent = 'v'+(aiInd?aiInd.version:1);
 }
@@ -2213,6 +2254,7 @@ document.getElementById('btnReset').addEventListener('click', ()=>{
   bestEverFitness = 0; history = [];
   aiInd = rookieAI();
   bossInd = makeBossInd();
+  bossPhase = 1; clearBossPhase();
   roundNum = 0; aiWins = 0; bossWins = 0;
   fastTarget = 0;
   const bf = document.getElementById('btnFast'); if(bf) bf.disabled=false;
@@ -2258,6 +2300,8 @@ window.addEventListener('keyup', (e)=>{ keys[e.key.toLowerCase()]=false; });
 /* ---------------- Init ---------------- */
 aiInd = loadAIInd();
 bossInd = makeBossInd();
+bossPhase = loadBossPhase();
+bossInd.body = scaledBossBody(bossPhase);
 followedCorner = 1;
 startRound();
 if(aiInd.version>1){
