@@ -140,7 +140,7 @@
 
     <p class="hint">
       <b style="color:#facc15">🧬 Sit back and watch:</b> the blue AI hunts the big red 👑 BOSS, round after round, evolving each time.
-      <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form (slow…)</span><span class="gene">🎨 New look every evolution</span><br>
+      <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form (sloooow…)</span><span class="gene">🎨 New look every evolution</span><br>
       After each round, 6 mutant bodies secretly spar against a ghost replay of the boss's last round — the winner becomes the new AI.
       The boss is just a boxer (bigger, stronger, more HP) and never evolves — but <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠.
     </p>
@@ -604,10 +604,25 @@ function rookieAI(){
   ind.parentName = 'first draft';
   return ind;
 }
+/* Old saves may contain a turbo-grown instant monster. Tone them down on
+   load to what their version has honestly earned (slow pacing, retroactive). */
+function capMonsterToPace(body, version){
+  const maxScore = 0.35*Math.max(0,(version||1)-1) + 0.3;
+  let b = {...body};
+  if(b.extraArm>0.5 && maxScore < 1.6) b.extraArm = 0;
+  if(b.extraLeg>0.5 && maxScore < 2.6) b.extraLeg = 0;
+  if(b.doubleArm>0.5 && maxScore < 3.4) b.doubleArm = 0;
+  let guard = 0;
+  while(derived(b).monsterScore > maxScore && guard++ < 6){
+    for(const k of ['height','arm','fist','leg','bulk','power','speed']) b[k] = lerp(1.0, b[k], 0.6);
+    b = clampBody(b);
+  }
+  return b;
+}
 function loadAIInd(){
   const champ = loadChampion();
   if(!champ) return rookieAI();
-  const ind = makeIndividual('THE AI', champ.body,
+  const ind = makeIndividual('THE AI', capMonsterToPace(champ.body, champ.gen||1),
     { w1:new Float32Array(champ.w1), b1:new Float32Array(champ.b1),
       w2:new Float32Array(champ.w2), b2:new Float32Array(champ.b2) },
     { skin:champ.skin||SKINS[0], hair:champ.hair||HAIRC[0], look:(champ.look&&champ.look.hornStyle!=null)?champ.look:rollLook(),
@@ -1354,26 +1369,30 @@ function evolveAI(){
   aiInd = bestInd;
   aiInd.version = prev.version + 1;
   aiInd.look = rollLook();   // 🎨 brand-new look EVERY evolution — never the same monster twice!
-  // 🐌 SLOW monster pacing: the body becomes a monster GRADUALLY over many
-  // evolutions — numeric monster traits rise ≤ +0.45/evolution, and new limbs
-  // only unlock once the body has honestly EARNED monster status.
+  // 🐌 SLOW monster pacing: become a monster GRADUALLY over many evolutions.
+  // Numeric monster traits rise ≤ +0.30/evolution; at most ONE new limb per
+  // evolution, and limbs only unlock after the body earns that monster stage.
   {
     const prevScore = derived(prev.body).monsterScore;
+    const numScore = bd => derived(bd).monsterScore - ((bd.extraArm>0.5?0.85:0)+(bd.extraLeg>0.5?0.85:0)+(bd.doubleArm>0.5?0.85:0));
     const gained = k => (prev.body[k]||0)<=0.5 && (aiInd.body[k]||0)>0.5;
-    let blocked = false;
-    if(gained('extraArm') && prevScore < 1.0) blocked = true;
-    if(gained('extraLeg') && prevScore < 1.8) blocked = true;
-    if(gained('doubleArm') && prevScore < 1.8) blocked = true;
-    if(blocked){
-      aiInd.body.extraArm = prev.body.extraArm||0;
-      aiInd.body.extraLeg = prev.body.extraLeg||0;
-      aiInd.body.doubleArm = prev.body.doubleArm||0;
+    const thresh = {extraArm:1.6, extraLeg:2.6, doubleArm:3.4};
+    let keptLimb = false;
+    for(const k of ['extraArm','extraLeg','doubleArm']){
+      if(!gained(k)) continue;
+      if(prevScore < thresh[k] || keptLimb) aiInd.body[k] = prev.body[k]||0;
+      else keptLimb = true;
     }
     let guard = 0;
-    while(derived(aiInd.body).monsterScore > prevScore + 0.45 && guard++ < 4){
+    while(numScore(aiInd.body) > numScore(prev.body) + 0.30 && guard++ < 4){
       const nb = {...aiInd.body};
       for(const k of ['height','arm','fist','leg','bulk','power','speed']) nb[k] = lerp(prev.body[k], aiInd.body[k], 0.55);
       aiInd.body = clampBody(nb);
+    }
+    // at most ONE monster stage per evolution — no skipping straight to mega
+    const prevLevel = derived(prev.body).monster;
+    for(const k of ['doubleArm','extraLeg','extraArm']){
+      if(derived(aiInd.body).monster > prevLevel + 1 && gained(k)) aiInd.body[k] = prev.body[k]||0;
     }
   }
   aiInd.wins = prev.wins; aiInd.losses = prev.losses; aiInd.kos = prev.kos; aiInd.draws = prev.draws;
