@@ -133,7 +133,7 @@
       <button data-speed="2" class="spd">⏩ 2×</button>
       <button data-speed="4" class="spd">🚀 4×</button>
       <button id="btnNextBout">⏭ End round &amp; evolve</button>
-      <button id="btnFast">🧬 Evolve ×5 rounds</button>
+      <button id="btnFast">🚀 Turbo Evo ×10 (blue only)</button>
       <button id="btnSound">🔊 Sound on</button>
       <button id="btnReset" class="danger">↺ Reset AI to v1</button>
     </div>
@@ -142,7 +142,7 @@
       <b style="color:#facc15">🧬 Sit back and watch:</b> the blue AI hunts the big red 👑 BOSS, round after round, evolving each time.
       <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form</span><span class="gene">🎨 New look every evolution</span><br>
       After each round, 6 mutant bodies secretly spar against a ghost replay of the boss's last round — the winner becomes the new AI.
-      The boss is just a boxer (bigger, stronger, more HP) and never evolves; only the blue AI does. <b>Tip:</b> hit <b>Evolve ×5</b> to fast-forward, and click either fighter to peek at its brain 🧠.
+      The boss is just a boxer (bigger, stronger, more HP) and never evolves; only the blue AI does. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠.
     </p>
   </section>
 
@@ -431,7 +431,7 @@ function derived(bd){
     torsoLen, upperLeg, shin, upperArm, forearm, headR, fistR, torsoW,
     armTotal: upperArm+forearm,
     legTotal: upperLeg+shin,
-    maxHP: Math.round(85 + bd.bulk*32 + bd.height*14),
+    maxHP: Math.round(88 + bd.bulk*33 + bd.height*14 + monster*30),   // monsters are TANKY: +30 HP per monster level
     punchFactor: Math.pow(bd.power,0.8) * Math.pow(bd.fist,1.15) * Math.pow(bd.arm,0.35),
     reachCm: Math.round(58*bd.arm*s + bd.fist*7),
     weightKg: Math.round(46*bd.bulk*s*s),
@@ -1148,7 +1148,8 @@ let speed = 1, paused = false;
 let silentSim = false;
 let followedCorner = 1;           // whose brain/muscles the panels watch (1 = the AI)
 let evolving = false;
-let fastTarget = 0;               // when >0: fast-forward until the AI reaches this version
+let fastTarget = 0;
+let trialTicks = 400;               // ghost-trial length (shortened to 240 during turbo)                // when >0: fast-forward until the AI reaches this version
 let globalTick = 0;
 let crowd = [];
 (function makeCrowd(){
@@ -1195,7 +1196,7 @@ function runTrial(candInd, ghostInd, tape){
     winner:null, reason:'', counted:false, humanUsed:false,
     live:false, main:false, recordTape:false, tape:null, refX:640, num:0,
   };
-  for(let i=0;i<400;i++){
+  for(let i=0;i<trialTicks;i++){
     if(tb.state==='done') break;
     stepBout(tb);
     if(bout===tb) break;
@@ -1261,6 +1262,7 @@ function evolveAI(){
     cands.push(makeIndividual('THE AI', wb, mutateBrain(prev.brain, aiWon?0.16:0.28), {parentName:'v'+prev.version+' growth spurt'}));
   }
   // --- spar every candidate against the boss ghost; the best body wins ---
+  const wasSilent = silentSim;
   silentSim = true;
   let bestInd = cands[0], bestScore = -Infinity;
   for(const c of cands){
@@ -1268,7 +1270,7 @@ function evolveAI(){
     const sc = runTrial(c, ghostInd, tape);
     if(sc>bestScore){ bestScore = sc; bestInd = c; }
   }
-  silentSim = false;
+  silentSim = wasSilent;
 
   // --- the winner becomes the new AI ---
   aiInd = bestInd;
@@ -2078,12 +2080,14 @@ function frame(){
   if(!paused){
     if(fastTarget){
       silentSim = true;
-      let budget = 170;
+      trialTicks = 240;   // turbo trials: shorter sparring tests = much faster evolution
+      let budget = 520;
       while(budget-->0 && fastTarget){
         advanceTick();
         if(aiInd && aiInd.version>=fastTarget) fastTarget = 0;
       }
       silentSim = false;
+      trialTicks = 400;
       updateParticles();
       if(!fastTarget){
         const bf = document.getElementById('btnFast'); if(bf) bf.disabled=false;
@@ -2135,11 +2139,11 @@ document.getElementById('btnNextBout').addEventListener('click', ()=>{
 });
 document.getElementById('btnFast').addEventListener('click', (e)=>{
   if(fastTarget || evolving || !aiInd) return;
-  fastTarget = aiInd.version + 5;
+  fastTarget = aiInd.version + 10;   // blue-only turbo: 10 evolutions per click
   paused = false;
   const bp = document.getElementById('btnPause'); bp.textContent='⏸ Pause'; bp.classList.remove('active');
   e.currentTarget.disabled = true;
-  logMsg('🧬 <b>Fast-evolving:</b> simulating the next 5 rounds behind the scenes — watch its body change!');
+  logMsg('🧬 <b>Fast-evolving:</b> simulating the next 10 rounds of BLUE evolution behind the scenes — watch its body change!');
 });
 document.getElementById('btnReset').addEventListener('click', ()=>{
   clearChampion();
@@ -2198,7 +2202,7 @@ if(aiInd.version>1){
 } else {
   logMsg('🥊 A brand-new blue-cube AI enters the ring knowing <b>nothing</b> but a guard stance. Watch it evolve, round by round!');
 }
-logMsg('🧬 Tip: hit <b>Evolve ×5 rounds</b> to fast-forward its body evolution, then check the 🧬 lineage panel.');
+logMsg('🧬 Tip: hit <b>Turbo Evo ×10</b> to blast the blue AI through 10 evolutions — monster mutations incoming!');
 updateHUD(); updateLineage(); updateInspector(); drawGraphs();
 requestAnimationFrame(frame);
 </script>
