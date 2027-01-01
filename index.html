@@ -140,7 +140,7 @@
 
     <p class="hint">
       <b style="color:#facc15">🧬 Sit back and watch:</b> the blue AI hunts the big red 👑 BOSS, round after round, evolving each time.
-      <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form</span><span class="gene">🎨 New look every evolution</span><br>
+      <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin changes every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form</span><span class="gene">🎨 New look every evolution</span><br>
       After each round, 6 mutant bodies secretly spar against a ghost replay of the boss's last round — the winner becomes the new AI.
       The boss is just a boxer (bigger, stronger, more HP) and never evolves; only the blue AI does. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠.
     </p>
@@ -224,8 +224,8 @@ const BOUT_TICKS = 18 * 60;          // 18-second bouts (fast evolution!)
 const COUNT_TICKS = 180;             // 10-count = 3 seconds
 const IN = 19, HID = 14, OUT = 10;
 const MUSCLE_NAMES = ['Lean','Hip lead','Knee lead','Hip rear','Knee rear','Jab arm','Jab elbow','Cross arm','Cross elbow','Head'];
-const GENE_KEYS = ['height','arm','fist','leg','bulk','power','speed','extraArm','extraLeg'];
-const EXTRA_KEYS = { extraArm:true, extraLeg:true };
+const GENE_KEYS = ['height','arm','fist','leg','bulk','power','speed','extraArm','extraLeg','doubleArm'];
+const EXTRA_KEYS = { extraArm:true, extraLeg:true, doubleArm:true };
 const GENE_META = {
   height:{label:'📏 Height', min:0.78, max:1.58, color:'#93c5fd'},
   arm:   {label:'🦒 Reach',  min:0.65, max:1.95, color:'#fb923c'},
@@ -236,6 +236,7 @@ const GENE_META = {
   speed: {label:'⚡ Speed',  min:0.55, max:2.00, color:'#a78bfa'},
   extraArm:{label:'🦾 Extra arm', min:0, max:1, color:'#fb7185'},
   extraLeg:{label:'🦵+ Extra leg', min:0, max:1, color:'#34d399'},
+  doubleArm:{label:'🦾🦾 Double arms', min:0, max:1, color:'#f472b6'},
 };
 const NAMES = ['ROCKY','LOU','BRUNO','TITAN','VERA','GUS','POKE','DUKE','DEB','JOKER','MAX','IVAN','NOVA','REX','ZARA','MILO'];
 const SKINS = ['#ffd9b3','#f1c27d','#e0ac69','#8d5524','#ffdbac','#c68642'];
@@ -258,6 +259,13 @@ const irnd = (a,b)=>Math.floor(rnd(a,b+1));
 function gauss(){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random();
   return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
 function rot(x,y,a){ const c=Math.cos(a),s=Math.sin(a); return [x*c-y*s, x*s+y*c]; }
+function mixHex(a, b, t){
+  const na=parseInt(a.slice(1),16), nb=parseInt(b.slice(1),16);
+  const r=Math.round(((na>>16)&255)*(1-t)+((nb>>16)&255)*t);
+  const g=Math.round(((na>>8)&255)*(1-t)+((nb>>8)&255)*t);
+  const bl=Math.round((na&255)*(1-t)+(nb&255)*t);
+  return 'rgb('+r+','+g+','+bl+')';
+}
 function shade(hex, f){
   const n = parseInt(hex.slice(1),16);
   const r=clamp(Math.round(((n>>16)&255)*f),0,255), g=clamp(Math.round(((n>>8)&255)*f),0,255), b=clamp(Math.round((n&255)*f),0,255);
@@ -425,7 +433,7 @@ function derived(bd){
   const mScore = Math.max(0,bd.height-1.12)*2.2 + Math.max(0,bd.arm-1.25)*1.1
                + Math.max(0,bd.fist-1.55)*0.9 + Math.max(0,bd.bulk-1.35)*0.8
                + Math.max(0,bd.power-1.35)*0.5
-               + (bd.extraArm>0.5?0.85:0) + (bd.extraLeg>0.5?0.85:0);
+               + (bd.extraArm>0.5?0.85:0) + (bd.extraLeg>0.5?0.85:0) + (bd.doubleArm>0.5?0.85:0);
   const monster = mScore>=2.2 ? 3 : mScore>=1.35 ? 2 : mScore>=1.0 ? 1 : 0;
   return {
     torsoLen, upperLeg, shin, upperArm, forearm, headR, fistR, torsoW,
@@ -435,7 +443,7 @@ function derived(bd){
     punchFactor: Math.pow(bd.power,0.8) * Math.pow(bd.fist,1.15) * Math.pow(bd.arm,0.35),
     reachCm: Math.round(58*bd.arm*s + bd.fist*7),
     weightKg: Math.round(46*bd.bulk*s*s),
-    extraArm: bd.extraArm>0.5, extraLeg: bd.extraLeg>0.5,
+    extraArm: bd.extraArm>0.5, extraLeg: bd.extraLeg>0.5, doubleArm: bd.doubleArm>0.5,
     monster, monsterScore:mScore,
   };
 }
@@ -454,6 +462,7 @@ function titleFor(bd){
   if(ml===2) return '“🦖 THE MONSTER”';
   if(ml===1) return '“🧟 MUTANT”';
   if(bd.extraArm>0.5 && bd.extraLeg>0.5) return '“THE CENTIPEDE”';
+  if(bd.doubleArm>0.5) return '“QUAD-ARM TERROR”';
   if(bd.extraArm>0.5) return '“THREE-FIST TERROR”';
   if(bd.extraLeg>0.5) return '“TRIPOD TITAN”';
   const fist=geneNorm('fist',bd.fist), arm=geneNorm('arm',bd.arm), bulk=geneNorm('bulk',bd.bulk),
@@ -473,7 +482,8 @@ function bodyTags(bd){
   const t=[];
   if(derived(bd).monster>=2) t.push('👹 monster form!');
   else if(derived(bd).monster===1) t.push('🧟 mutant');
-  if(bd.extraArm>0.5) t.push('🦾 extra arm!');
+  if(bd.doubleArm>0.5) t.push('🦾🦾 4 arms!');
+  else if(bd.extraArm>0.5) t.push('🦾 extra arm!');
   if(bd.extraLeg>0.5) t.push('🦵+ extra leg!');
   if(bd.arm>1.30) t.push('🦒 reach');
   if(bd.height>1.35) t.push('🏗️ giant growth');
@@ -589,10 +599,15 @@ function createFighter(ind, corner){
     haB:    P(x-facing*12+facing*d.forearm*0.72, shY+d.upperArm-d.forearm*0.70, d.fistR, 1.8/Math.max(0.7,bd.fist), 'hand'),
   };
   // evolved extra limbs (only if the genes say so)
-  if(d.extraArm){
+  if(d.extraArm || d.doubleArm){
     p.shX = P(x+facing*1, shY+3, 6.5, 1.1, 'limb');
     p.elX = P(x+facing*4, shY+3+d.upperArm*0.92, 5.5, 1.4, 'limb');
     p.haX = P(x+facing*4+facing*d.forearm*0.76, shY+3+d.upperArm*0.92-d.forearm*0.62, d.fistR, 1.8/Math.max(0.7,bd.fist), 'hand');
+  }
+  if(d.doubleArm){   // 🦾🦾 monster form: a SECOND extra arm on the back side = 2 arms each side!
+    p.shY = P(x-facing*3, shY+5, 6.5, 1.1, 'limb');
+    p.elY = P(x-facing*5, shY+5+d.upperArm*0.92, 5.5, 1.4, 'limb');
+    p.haY = P(x-facing*5+facing*d.forearm*0.70, shY+5+d.upperArm*0.92-d.forearm*0.62, d.fistR, 1.8/Math.max(0.7,bd.fist), 'hand');
   }
   if(d.extraLeg){
     p.hipX  = P(x, hipYF+4, 7, 1, 'hip');
@@ -620,6 +635,11 @@ function createFighter(ind, corner){
     link(cons, p.shX, p.elX, d.upperArm, 1); link(cons, p.elX, p.haX, d.forearm, 1);
     link(cons, p.pelvis, p.shX, dist2(p.pelvis,p.shX), 0.5);
   }
+  if(p.shY){
+    link(cons, p.chest, p.shY, dist2(p.chest,p.shY), 1);
+    link(cons, p.shY, p.elY, d.upperArm, 1); link(cons, p.elY, p.haY, d.forearm, 1);
+    link(cons, p.pelvis, p.shY, dist2(p.pelvis,p.shY), 0.5);
+  }
   if(p.hipX){
     link(cons, p.pelvis, p.hipX, dist2(p.pelvis,p.hipX), 1);
     link(cons, p.hipX, p.kneeX, d.upperLeg, 1); link(cons, p.kneeX, p.footX, d.shin, 1);
@@ -637,7 +657,7 @@ function createFighter(ind, corner){
     knockdowns:0, timesDown:0,
     localTick:0, phase: rnd(0,6),
     stunTicks:0, hitFlash:0, downTicks:0, upTicks:0, graceTicks:0,
-    lastHitHandF:-99, lastHitHandB:-99, lastHitHandX:-99, lastFloorHit:-99, lastHeadHit:-99,
+    lastHitHandF:-99, lastHitHandB:-99, lastHitHandX:-99, lastHitHandY:-99, lastFloorHit:-99, lastHeadHit:-99,
     wasSwingF:false, wasSwingB:false,
     handSpeedF:0, handSpeedB:0, handTowardF:0, handTowardB:0,
     punchF:0, punchB:0, punchCool:0,
@@ -705,6 +725,13 @@ function applyMuscles(a, o){
     const fore = rot(up[0], up[1], -bend*facing);
     moveTo(p.haX, p.elX.x+fore[0]*d.forearm, p.elX.y+fore[1]*d.forearm, Math.min(0.38, 0.20*mk*stunF));
   }
+  if(p.shY){   // 4th arm rides the lead-arm muscles (front pair punches together)
+    const up = rot(downBody[0], downBody[1], o[5]*2.1*facing);
+    moveTo(p.elY, p.shY.x+up[0]*d.upperArm, p.shY.y+up[1]*d.upperArm, Math.min(0.36, 0.20*mk*stunF));
+    const bend = ((o[6]+1)/2)*2.2 - 1.1;
+    const fore = rot(up[0], up[1], -bend*facing);
+    moveTo(p.haY, p.elY.x+fore[0]*d.forearm, p.elY.y+fore[1]*d.forearm, Math.min(0.38, 0.20*mk*stunF));
+  }
 }
 function collideParticle(pt){
   if(pt.y > FLOOR - pt.r){
@@ -766,7 +793,7 @@ function resolveBodyCollision(a, b){
 function handThreat(opp, me){
   // nearest opponent fist to my head + its speed toward my head
   let bestD = 1e9, bestSpeed = 0, bestExt = 0;
-  for(const h of [opp.p.haF, opp.p.haB, opp.p.haX].filter(Boolean)){
+  for(const h of [opp.p.haF, opp.p.haB, opp.p.haX, opp.p.haY].filter(Boolean)){
     const dd = Math.hypot(me.p.head.x-h.x, me.p.head.y-h.y);
     const vx = h.x-h.px, vy = h.y-h.py;
     const len = dd||1;
@@ -854,11 +881,12 @@ function detectPunches(att, def, b){
     {pt:att.p.haB, key:'B'},
   ];
   if(att.p.haX) hands.push({pt:att.p.haX, key:'X'});   // the evolved third glove can punch too!
+  if(att.p.haY) hands.push({pt:att.p.haY, key:'Y'});   // ...and the fourth!
   // guard check: defender elbows curled up + a hand near the target
   const defOut = def.lastOutputs;
   const guardCurl = ((defOut[6]||0) + (defOut[8]||0))/2;
   for(const H of hands){
-    const lastKey = H.key==='F' ? 'lastHitHandF' : (H.key==='B' ? 'lastHitHandB' : 'lastHitHandX');
+    const lastKey = H.key==='F' ? 'lastHitHandF' : (H.key==='B' ? 'lastHitHandB' : (H.key==='Y' ? 'lastHitHandY' : 'lastHitHandX'));
     if(b.tick - att[lastKey] < 9) continue;
     const hvx = H.pt.x-H.pt.px, hvy = H.pt.y-H.pt.py;
     const hSpeed = Math.hypot(hvx,hvy);
@@ -1234,10 +1262,12 @@ function evolveAI(){
   const specials = [];
   specials.push(prev.body.extraArm>0.5 ? {extraArm:0} : {extraArm:1});
   specials.push(prev.body.extraLeg>0.5 ? {extraLeg:0} : {extraLeg:1});
+  specials.push(prev.body.doubleArm>0.5 ? {doubleArm:0} : {doubleArm:1});   // grow 2 arms per side… or shed them
   for(const sp of specials){
     const wb = mutateBody({...prev.body}, aiWon ? 0.7 : 1.1);
     if('extraArm' in sp) wb.extraArm = sp.extraArm;
     if('extraLeg' in sp) wb.extraLeg = sp.extraLeg;
+    if('doubleArm' in sp){ wb.doubleArm = sp.doubleArm; if(sp.doubleArm) wb.extraArm = 1; }
     const br = mutateBrain(prev.brain, aiWon ? 0.18 : 0.30);
     cands.push(makeIndividual('THE AI', wb, br, {parentName:'v'+prev.version+' mutant'}));
   }
@@ -1248,9 +1278,9 @@ function evolveAI(){
     push('height', aiWon?0.22:0.45); push('arm', aiWon?0.22:0.40);
     push('fist', aiWon?0.20:0.42); push('bulk', aiWon?0.22:0.45);
     push('power', aiWon?0.12:0.28); push('leg', aiWon?0.08:0.20);
-    wb.extraArm=1; wb.extraLeg=1;
+    wb.extraArm=1; wb.extraLeg=1; wb.doubleArm=1;
     const mb = mutateBody(clampBody(wb), 0.7);
-    mb.extraArm=1; mb.extraLeg=1;
+    mb.extraArm=1; mb.extraLeg=1; mb.doubleArm=1;
     cands.push(makeIndividual('THE AI', mb, mutateBrain(prev.brain, aiWon?0.20:0.34), {parentName:'v'+prev.version+' MONSTER MUTATION 🧌'}));
   }
   // --- growth spurt: one random trait pushed toward its maximum (grow taller! giant fists!) ---
@@ -1281,7 +1311,7 @@ function evolveAI(){
   const keptBody = nudges.every(n=>true) && bestInd.parentName.indexOf('unchanged')>=0;
   history.push({ gen:aiInd.version, best:Math.round(bestScore),
     arm:aiInd.body.arm, fist:aiInd.body.fist, bulk:aiInd.body.bulk, power:aiInd.body.power, speed:aiInd.body.speed,
-    extraArm:aiInd.body.extraArm||0, extraLeg:aiInd.body.extraLeg||0,
+    extraArm:aiInd.body.extraArm||0, extraLeg:aiInd.body.extraLeg||0, doubleArm:aiInd.body.doubleArm||0,
     monster:derived(aiInd.body).monster,
     result: aiWon?'W':'L', reason, kept:keptBody });
   if(history.length>80) history.shift();
@@ -1467,6 +1497,10 @@ function drawFighter(a, b){
   const lk = ind.look || {};
   const dMon = a.corner===1 ? d.monster : 0;   // monster looks belong to the blue AI only, never the boss
   const mScale = 1 + 0.17*dMon;                // monsters LOOK bigger + more buff than the boss (draw-only)
+  if(dMon>=2 && lk.tint){ // 🦎 monster SKIN CHANGES every evolution: body tinted toward this version's skin colour
+    pal.main = mixHex(pal.main, lk.tint, 0.45);
+    pal.dark = mixHex(pal.dark, lk.tint, 0.35);
+  }
   // shadow
   ctx.fillStyle='rgba(20,30,60,0.35)';
   ctx.beginPath();
@@ -1514,6 +1548,7 @@ function drawFighter(a, b){
   // rear limbs first
   drawLeg(p.hipB,p.kneeB,p.footB, rear);
   drawArm(p.shB,p.elB,p.haB, rear);
+  if(p.shY) drawArm(p.shY,p.elY,p.haY, pal.dark);   // 4th arm (back pair)
   // torso
   seg(p.pelvis.x,p.pelvis.y,p.chest.x,p.chest.y, d.torsoW*mScale, pal.main);
   seg(p.pelvis.x,p.pelvis.y-2,p.chest.x,p.chest.y-2, Math.max(3,d.torsoW*0.35), pal.light);
@@ -1606,6 +1641,7 @@ function drawFighter(a, b){
   drawGlove(p.haB,p.elB,a.handSpeedB);
   drawGlove(p.haF,p.elF,a.handSpeedF);
   if(p.haX) drawGlove(p.haX,p.elX, Math.hypot(p.haX.x-p.haX.px, p.haX.y-p.haX.py));
+  if(p.haY) drawGlove(p.haY,p.elY, Math.hypot(p.haY.x-p.haY.px, p.haY.y-p.haY.py));
   // head: bald CUBE in corner colour — no hair, no ears, no mouth, only googly eyes
   const hr=(d.headR+1.5)*(1+0.13*dMon)*(lk.headJitter||1);
   const hcol = a.corner===0 ? '#e63946' : '#2f6df6';
@@ -2001,7 +2037,7 @@ function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<
 function updateLineage(){
   const host = document.getElementById('lineageRows');
   if(!host || !aiInd) return;
-  const geneLine = b => '👊×'+b.fist.toFixed(2)+' 🦒×'+b.arm.toFixed(2)+' 🛡️×'+b.bulk.toFixed(2)+' 💥×'+b.power.toFixed(2)+' ⚡×'+b.speed.toFixed(2)+((b.extraArm>0.5)?' 🦾×3 arms':'')+((b.extraLeg>0.5)?' 🦵+3 legs':'');
+  const geneLine = b => '👊×'+b.fist.toFixed(2)+' 🦒×'+b.arm.toFixed(2)+' 🛡️×'+b.bulk.toFixed(2)+' 💥×'+b.power.toFixed(2)+' ⚡×'+b.speed.toFixed(2)+((b.doubleArm>0.5)?' 🦾×4 arms':((b.extraArm>0.5)?' 🦾×3 arms':''))+((b.extraLeg>0.5)?' 🦵+3 legs':'');
   let html = '<div class="rrow sel"><div class="rrank">▶</div>'+
     '<div><div class="rname">THE AI · v'+aiInd.version+' '+titleFor(aiInd.body)+'</div>'+
     '<div class="rsub">'+geneLine(aiInd.body)+'</div></div>'+
@@ -2011,7 +2047,7 @@ function updateLineage(){
     const verdict = h.kept ? 'kept its body' : (h.result==='W' ? 'won → small tweak' : 'lost → rebuilt!');
     return '<div class="rrow"><div class="rrank">v'+h.gen+'</div>'+
       '<div><div class="rname">'+verdict+' <span class="tag">'+h.reason+'</span></div>'+
-      '<div class="rsub">👊×'+h.fist.toFixed(2)+' 🦒×'+h.arm.toFixed(2)+' 🛡️×'+h.bulk.toFixed(2)+' 💥×'+h.power.toFixed(2)+' ⚡×'+h.speed.toFixed(2)+((h.extraArm>0.5)?' 🦾':'')+((h.extraLeg>0.5)?' 🦵+':'')+((h.monster>=2)?' 👹':'')+'</div></div>'+
+      '<div class="rsub">👊×'+h.fist.toFixed(2)+' 🦒×'+h.arm.toFixed(2)+' 🛡️×'+h.bulk.toFixed(2)+' 💥×'+h.power.toFixed(2)+' ⚡×'+h.speed.toFixed(2)+((h.extraArm>0.5)?' 🦾':'')+((h.doubleArm>0.5)?' 🦾×4':'')+((h.extraLeg>0.5)?' 🦵+':'')+((h.monster>=2)?' 👹':'')+'</div></div>'+
       '<div class="rfit">'+(h.result==='W'?'🏆':'🧬')+'</div><div></div><div class="rfitbar"><i style="width:'+clamp(h.best/Math.max(1,bestEverFitness)*100,2,100)+'%"></i></div></div>';
   }).join('');
   host.innerHTML = html;
