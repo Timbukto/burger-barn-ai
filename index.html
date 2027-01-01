@@ -145,7 +145,7 @@
       <b style="color:#facc15">🧬 Sit back and watch:</b> the blue AI hunts the big red 👑 BOSS, round after round, evolving each time.
       <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form (sloooowwww…)</span><span class="gene">👹 OMEGA MEGA MONSTER (blue final form)</span><span class="gene">🎨 New look every evolution</span><br>
       After each round, 6 mutant bodies secretly spar against a ghost replay of the boss's last round — the winner becomes the new AI.
-      The boss is just a boxer (bigger, stronger, more HP) and never evolves — he <b>HUNTS the AI down</b> 👑, and <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b> — but if the AI keeps losing to the same phase, the boss slowly <b>weakens</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠. Press <kbd>F</kbd> or the ⛶ button for full screen.
+      The boss is just a boxer (bigger, stronger, more HP) and never evolves — he <b>HUNTS the AI down</b> 👑, and <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b> — but if the AI keeps losing to the same phase, the boss keeps <b>weakening without limit</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠. Press <kbd>F</kbd> or the ⛶ button for full screen.
     </p>
   </section>
 
@@ -588,7 +588,7 @@ function loadBossState(){
     if(!isNaN(n) && raw.trim() === String(n)){ bossPhase = clamp(n,1,BOSS_MAX_PHASE); return; }   // old plain-number save
     const d = JSON.parse(raw);
     bossPhase = clamp(d.p||1, 1, BOSS_MAX_PHASE);
-    bossWeaken = clamp(d.w||0, 0, BOSS_MAX_WEAKEN);
+    bossWeaken = Math.max(0, d.w||0);   // unlimited weakening stacks
   }catch(e){}
 }
 function clearBossState(){ try{ localStorage.removeItem(PHASE_KEY); }catch(e){} }
@@ -598,7 +598,7 @@ function clearBossState(){ try{ localStorage.removeItem(PHASE_KEY); }catch(e){} 
 const BOSS_MAX_WEAKEN = 5;
 function weakenedBody(b, w){
   if(w<=0) return {...b};
-  const pf = Math.max(0.55, 1-0.09*w);
+  const pf = Math.max(0.25, 1-0.09*w);   // unlimited weakening stacks (floors keep values sane)
   return {
     ...b,
     fist: Math.max(1.20, b.fist*pf),
@@ -608,10 +608,9 @@ function weakenedBody(b, w){
   };
 }
 function applyBossBody(){ if(bossInd) bossInd.body = weakenedBody(scaledBossBody(bossPhase), bossWeaken||0); }
-function bossEffectiveHP(){ return Math.max(40, Math.round(bossPhaseHP(bossPhase) * Math.max(0.35, 1-0.13*(bossWeaken||0)))); }
+function bossEffectiveHP(){ return Math.max(40, Math.round(bossPhaseHP(bossPhase) * Math.max(0.10, 1-0.13*(bossWeaken||0)))); }
 function bossWeakenStep(){
-  if(bossWeaken>=BOSS_MAX_WEAKEN) return;
-  bossWeaken++;
+  bossWeaken++;   // ∞ no cap — every loss to the same phase weakens him more (resets on phase-up)
   applyBossBody();
   saveBossState();
   if(bout && bout.live && !silentSim){
@@ -2064,7 +2063,7 @@ function drawBoutHUD(b){
     const tx = flip? x+barW : x;
     ctx.fillText(a.ind.name+(a.ind.version?' v'+a.ind.version:'')+'  '+Math.max(0,Math.ceil(a.hp))+' HP', tx, y-14);
     ctx.font='700 11px Arial'; ctx.fillStyle='#9aa7c7';
-    ctx.fillText((a.corner===0 ? 'PHASE '+bossPhase+(bossWeaken>0?' · WEAK −'+(bossWeaken*9)+'%':'')+' · ' : '')+a.ind.wins+'W-'+a.ind.losses+'L · '+a.ind.kos+' KO · '+titleFor(a.ind.body, a.corner===0), tx, y+34> y+44? y+34:y+34);
+    ctx.fillText((a.corner===0 ? 'PHASE '+bossPhase+(bossWeaken>0?' · WEAK −'+Math.round((1-Math.max(0.25,1-0.09*bossWeaken))*100)+'%':'')+' · ' : '')+a.ind.wins+'W-'+a.ind.losses+'L · '+a.ind.kos+' KO · '+titleFor(a.ind.body, a.corner===0), tx, y+34> y+44? y+34:y+34);
   };
   drawBar(24, 40, A, false);
   drawBar(W-24-barW, 40, B, true);
