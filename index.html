@@ -140,7 +140,7 @@
 
     <p class="hint">
       <b style="color:#facc15">🧬 Sit back and watch:</b> the blue AI hunts the big red 👑 BOSS, round after round, evolving each time.
-      <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form</span><span class="gene">🎨 New look every evolution</span><br>
+      <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form (slow…)</span><span class="gene">🎨 New look every evolution</span><br>
       After each round, 6 mutant bodies secretly spar against a ghost replay of the boss's last round — the winner becomes the new AI.
       The boss is just a boxer (bigger, stronger, more HP) and never evolves — but <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠.
     </p>
@@ -1323,9 +1323,9 @@ function evolveAI(){
   {
     const wb = {...prev.body};
     const push=(k,amt)=>{ wb[k]=clamp((wb[k]||1)+amt, GENE_META[k].min, GENE_META[k].max); };
-    push('height', aiWon?0.22:0.45); push('arm', aiWon?0.22:0.40);
-    push('fist', aiWon?0.20:0.42); push('bulk', aiWon?0.22:0.45);
-    push('power', aiWon?0.12:0.28); push('leg', aiWon?0.08:0.20);
+    push('height', aiWon?0.10:0.18); push('arm', aiWon?0.10:0.18);
+    push('fist', aiWon?0.10:0.18); push('bulk', aiWon?0.10:0.18);
+    push('power', aiWon?0.07:0.14); push('leg', aiWon?0.05:0.10);
     wb.extraArm=1; wb.extraLeg=1; wb.doubleArm=1;
     const mb = mutateBody(clampBody(wb), 0.7);
     mb.extraArm=1; mb.extraLeg=1; mb.doubleArm=1;
@@ -1336,7 +1336,7 @@ function evolveAI(){
     const gkeys=['height','arm','fist','bulk','leg'];
     const gk=gkeys[irnd(0,gkeys.length-1)];
     const wb=mutateBody({...prev.body}, aiWon?0.6:1.0);
-    wb[gk]=clamp((wb[gk]||1)+(GENE_META[gk].max-(wb[gk]||1))*0.75, GENE_META[gk].min, GENE_META[gk].max);
+    wb[gk]=clamp((wb[gk]||1)+(GENE_META[gk].max-(wb[gk]||1))*0.45, GENE_META[gk].min, GENE_META[gk].max);
     cands.push(makeIndividual('THE AI', wb, mutateBrain(prev.brain, aiWon?0.16:0.28), {parentName:'v'+prev.version+' growth spurt'}));
   }
   // --- spar every candidate against the boss ghost; the best body wins ---
@@ -1354,6 +1354,28 @@ function evolveAI(){
   aiInd = bestInd;
   aiInd.version = prev.version + 1;
   aiInd.look = rollLook();   // 🎨 brand-new look EVERY evolution — never the same monster twice!
+  // 🐌 SLOW monster pacing: the body becomes a monster GRADUALLY over many
+  // evolutions — numeric monster traits rise ≤ +0.45/evolution, and new limbs
+  // only unlock once the body has honestly EARNED monster status.
+  {
+    const prevScore = derived(prev.body).monsterScore;
+    const gained = k => (prev.body[k]||0)<=0.5 && (aiInd.body[k]||0)>0.5;
+    let blocked = false;
+    if(gained('extraArm') && prevScore < 1.0) blocked = true;
+    if(gained('extraLeg') && prevScore < 1.8) blocked = true;
+    if(gained('doubleArm') && prevScore < 1.8) blocked = true;
+    if(blocked){
+      aiInd.body.extraArm = prev.body.extraArm||0;
+      aiInd.body.extraLeg = prev.body.extraLeg||0;
+      aiInd.body.doubleArm = prev.body.doubleArm||0;
+    }
+    let guard = 0;
+    while(derived(aiInd.body).monsterScore > prevScore + 0.45 && guard++ < 4){
+      const nb = {...aiInd.body};
+      for(const k of ['height','arm','fist','leg','bulk','power','speed']) nb[k] = lerp(prev.body[k], aiInd.body[k], 0.55);
+      aiInd.body = clampBody(nb);
+    }
+  }
   aiInd.wins = prev.wins; aiInd.losses = prev.losses; aiInd.kos = prev.kos; aiInd.draws = prev.draws;
   aiInd.totalDamage = prev.totalDamage;
   const keptBody = nudges.every(n=>true) && bestInd.parentName.indexOf('unchanged')>=0;
