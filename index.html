@@ -1305,6 +1305,31 @@ function updateCustomer(c){
 }
 
 /* --- environment --- */
+function posterTexture(bg, big, text){
+  const c=makeCanvas(256,340), g=c.getContext('2d');
+  g.fillStyle=bg; rr2(g,4,4,248,332,16); g.fill();
+  g.strokeStyle='#fff3d6'; g.lineWidth=8; rr2(g,14,14,228,312,12); g.stroke();
+  g.font='140px Arial'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillText(big,128,148);
+  g.fillStyle='#fff3d6'; g.font='900 42px "Arial Black",Arial';
+  g.fillText(text,128,284);
+  const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; return t;
+}
+function bigMenuTexture(){
+  const c=makeCanvas(1024,320), g=c.getContext('2d');
+  g.fillStyle='#20303c'; rr2(g,4,4,1016,312,20); g.fill();
+  g.strokeStyle='#ffc300'; g.lineWidth=8; rr2(g,14,14,996,292,14); g.stroke();
+  g.fillStyle='#ffc300'; g.font='900 54px Arial'; g.textAlign='center';
+  g.fillText('★ MENU ★',512,58);
+  g.font='700 40px Arial';
+  const cols=[['🍔 Burger','$9'],['🍟 Fries','$4'],['🥤 Soda','$3'],['🍔🍟 Combo','$12'],['🍦 Shake','$5'],['🍪 Cookie','$2']];
+  cols.forEach((r,i)=>{
+    const x=90+(i%3)*290, y=140+Math.floor(i/3)*84;
+    g.fillStyle='#fff3d6'; g.textAlign='left'; g.fillText(r[0],x,y);
+    g.fillStyle='#7bd88a'; g.textAlign='right'; g.fillText(r[1],x+250,y);
+  });
+  const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; return t;
+}
 function buildEnvironment(){
   const env={ flames:[], bubbles:[] };
   // floor with checker texture
@@ -1417,7 +1442,7 @@ function buildEnvironment(){
     cord.scale.set(1.4,80,1.4); cord.position.set(cx2,228,-30); counter.add(cord);
   }
   /* foreground cafe tables */
-  for(const [tx2,tz2,rot] of [[-360,-60,0.4],[360,-60,2.2]]){
+  for(const [tx2,tz2,rot] of [[-360,-60,0.4],[360,-60,2.2],[-610,90,1.1],[610,90,2.9]]){
     const tg=new THREE.Group(); tg.position.set(tx2,0,tz2); tg.rotation.y=rot; scene.add(tg);
     const top=new THREE.Mesh(unitCyl, mat3('#fff3d6')); top.scale.set(48,6,48); top.position.y=62; top.castShadow=true; top.receiveShadow=true; tg.add(top);
     const leg=new THREE.Mesh(unitCyl, mat3('#8d99a6')); leg.scale.set(6,62,6); leg.position.y=31; tg.add(leg);
@@ -1434,6 +1459,118 @@ function buildEnvironment(){
     const tb2=new THREE.Mesh(unitCyl, mat3('#7a4a21')); tb2.scale.set(11.5,3.5,11.5); tb2.position.set(-10,71.5,4); tg.add(tb2);
     const cup=new THREE.Mesh(unitCyl, mat3('#ef476f')); cup.scale.set(5,11,5); cup.position.set(14,70,-6); tg.add(cup);
   }
+  /* ---- map dressing: floors, wall decor, kitchen kit, queue, plants ---- */
+  // steel kitchen floor strip behind the counter + red carpet for customers + door mat
+  boxMesh(1500,1.2,300,'#aebfc9',scene,0,0.6,430,{noCast:true});
+  boxMesh(360,1.3,120,'#b91c1c',scene,-150,0.65,185,{noCast:true});
+  boxMesh(150,1.4,80,'#7a2e2e',scene,-1040,0.7,430,{noCast:true});
+  // wainscot panel + chair rail + baseboard on the back wall
+  boxMesh(2600,150,10,'#2a6f6b',scene,0,75,652,{noCast:true});
+  boxMesh(2600,10,12,'#ffc300',scene,0,155,652,{noCast:true});
+  boxMesh(2600,18,12,'#5b4632',scene,0,9,652,{noCast:true});
+  // ceiling beams
+  for(const bz of [120,430]) boxMesh(2600,18,26,'#7a5c3e',scene,0,632,bz,{noCast:true});
+  // big lit menu board on the wall above the counter
+  boxMesh(452,147,8,'#20303c',scene,0,305,650,{noCast:true});
+  const bigMenu=new THREE.Mesh(new THREE.PlaneGeometry(440,135),
+    new THREE.MeshBasicMaterial({map:bigMenuTexture(),transparent:true}));
+  bigMenu.position.set(0,305,645); bigMenu.rotation.y=Math.PI; scene.add(bigMenu);
+  // posters
+  for(const [px2,tex] of [[-220,posterTexture('#d90429','🍔','BURGER!')],[465,posterTexture('#2a9d8f','🍟','FRIES!')]]){
+    boxMesh(98,130,8,'#7a2e2e',scene,px2,470,652,{noCast:true});
+    const pl=new THREE.Mesh(new THREE.PlaneGeometry(86,118),
+      new THREE.MeshBasicMaterial({map:tex,transparent:true}));
+    pl.position.set(px2,470,647); pl.rotation.y=Math.PI; scene.add(pl);
+  }
+  // wall clock with a real ticking second hand
+  const clockG=new THREE.Group(); clockG.position.set(105,488,646); clockG.rotation.y=Math.PI; scene.add(clockG);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(26,3.5,10,36), mat3('#7a4a21'));
+  rim.castShadow=true; clockG.add(rim);
+  const faceC=new THREE.Mesh(unitCyl, mat3('#fff3d6')); faceC.scale.set(25,4,25); faceC.rotation.x=Math.PI/2; clockG.add(faceC);
+  for(let i=0;i<12;i++){
+    const a=i/12*Math.PI*2;
+    const tickM=new THREE.Mesh(unitBox, mat3('#3a2a1a'));
+    tickM.scale.set(2,5,1.5); tickM.position.set(Math.sin(a)*20,Math.cos(a)*20,2.2); tickM.rotation.z=-a; clockG.add(tickM);
+  }
+  const hourH=new THREE.Group(); hourH.position.z=3; clockG.add(hourH);
+  boxMesh(3.4,14,1.4,'#22252a',hourH,0,5.5,0,{noCast:true}); hourH.rotation.z=-1.15;
+  const minH=new THREE.Group(); minH.position.z=3.4; clockG.add(minH);
+  boxMesh(2.6,20,1.4,'#22252a',minH,0,8,0,{noCast:true}); minH.rotation.z=-4.0;
+  const secH=new THREE.Group(); secH.position.z=3.8; clockG.add(secH);
+  boxMesh(1.4,22,1,'#e63946',secH,0,7,0,{noCast:true});
+  env.clockSec=secH;
+  sphMesh(3,'#22252a',clockG,0,0,4.2,{noCast:true});
+  // exhaust hood over the grill (with chimney + lights)
+  boxMesh(76,200,76,'#8d99a6',grill,0,330,28);
+  boxMesh(234,50,130,'#9aa5b1',grill,0,205,8);
+  boxMesh(234,10,136,'#22252a',grill,0,181,8);
+  for(const hx of [-70,0,70]){
+    const hl=new THREE.Mesh(unitCyl, mat3('#ffe9a8',{emissive:0xffca66, emissiveIntensity:1.2}));
+    hl.scale.set(9,5,9); hl.position.set(hx,175,8); grill.add(hl);
+  }
+  // shelf with sauce jars + bun boxes over the fryer
+  boxMesh(234,7,36,'#7a5c3e',fryer,0,216,96);
+  boxMesh(6,22,30,'#5b4632',fryer,-100,203,96); boxMesh(6,22,30,'#5b4632',fryer,100,203,96);
+  ['#e63946','#ffc300','#7a4a21','#ffffff','#2ec4b6'].forEach((col,i)=>{
+    const jar=new THREE.Mesh(unitCyl, mat3(col)); jar.scale.set(10,24,10);
+    jar.position.set(-78+i*30,232,96); jar.castShadow=true; fryer.add(jar);
+    const lid=new THREE.Mesh(unitCyl, mat3('#8d99a6')); lid.scale.set(11,5,11);
+    lid.position.set(-78+i*30,246,96); fryer.add(lid);
+  });
+  boxMesh(34,20,26,'#e8b36a',fryer,86,230,96);
+  // soda fountain against the back wall between grill and fryer
+  const sodaG=new THREE.Group(); sodaG.position.set(0,0,578); scene.add(sodaG);
+  boxMesh(96,126,48,'#2b2d42',sodaG,0,63,0);
+  boxMesh(96,20,52,'#d90429',sodaG,0,133,0);
+  boxMesh(78,64,4,'#4361ee',sodaG,0,84,-25);
+  boxMesh(30,18,3,'#7bd88a',sodaG,0,104,-28,{mat:{emissive:0x2f9e44, emissiveIntensity:0.8}});
+  boxMesh(14,20,10,'#cfd4da',sodaG,-16,58,-28);
+  const nozzle=new THREE.Mesh(unitCyl, mat3('#22252a')); nozzle.scale.set(4,14,4); nozzle.rotation.x=0.5; nozzle.position.set(-16,46,-28); sodaG.add(nozzle);
+  for(let i=0;i<3;i++){ const cup=new THREE.Mesh(unitCyl, mat3('#ffffff')); cup.scale.set(6,9,6); cup.position.set(18+i*14,47,-20); sodaG.add(cup); }
+  // counter-top props: plate stacks, condiment bottles, napkin dispenser
+  for(const sx2 of [-85,85]){
+    for(let i=0;i<4;i++){
+      const plate=new THREE.Mesh(unitCyl, mat3('#ffffff')); plate.scale.set(13,2.6,13);
+      plate.position.set(sx2,92.5+i*2.8,18); plate.castShadow=true; counter.add(plate);
+    }
+  }
+  ['#e63946','#ffc300','#2ec4b6'].forEach((col,i)=>{
+    const bot=new THREE.Mesh(unitCyl, mat3(col)); bot.scale.set(3.6,11,3.6);
+    bot.position.set(52+i*12,96,-26); counter.add(bot);
+    sphMesh(2.2,'#ffffff',counter,52+i*12,103,-26,{noCast:true});
+  });
+  boxMesh(18,15,11,'#cfd4da',counter,-102,98,-16);
+  const nap=boxMesh(14,5,8,'#ffffff',counter,-102,107,-16,{noCast:true}); nap.rotation.z=0.25;
+  // queue stanchions with sagging red rope in front of the counter
+  const postTops=[];
+  for(const px3 of [-40,-170,-300]){
+    const post=new THREE.Mesh(unitCyl, mat3('#cfd4da')); post.scale.set(3,54,3); post.position.set(px3,27,228); post.castShadow=true; scene.add(post);
+    const bs=new THREE.Mesh(unitCyl, mat3('#8d99a6')); bs.scale.set(12,4,12); bs.position.set(px3,2,228); scene.add(bs);
+    sphMesh(5,'#cfd4da',scene,px3,56,228);
+    postTops.push(new THREE.Vector3(px3,52,228));
+  }
+  for(let i=0;i<postTops.length-1;i++){
+    const a3=postTops[i], b3=postTops[i+1];
+    const mid3=new THREE.Vector3().addVectors(a3,b3).multiplyScalar(0.5); mid3.y-=9;
+    const curve=new THREE.CatmullRomCurve3([a3,mid3,b3]);
+    const rope=new THREE.Mesh(new THREE.TubeGeometry(curve,20,2.4,8), mat3('#d90429'));
+    rope.castShadow=true; scene.add(rope);
+  }
+  // potted plants in the corners
+  for(const [plx,plz] of [[-1080,200],[1080,200],[-1050,560],[1050,560]]){
+    const pot=new THREE.Mesh(unitCyl, mat3('#b5563c')); pot.scale.set(15,26,15); pot.position.set(plx,13,plz); pot.castShadow=true; scene.add(pot);
+    const tr=new THREE.Mesh(unitCyl, mat3('#6e4a2f')); tr.scale.set(3,34,3); tr.position.set(plx,40,plz); scene.add(tr);
+    sphMesh(30,'#3d8b4f',scene,plx,78,plz);
+    sphMesh(22,'#4da35e',scene,plx-16,64,plz+8);
+    sphMesh(20,'#357a44',scene,plx+15,68,plz-6);
+  }
+  // wet-floor sign + trash bin
+  const wfG=new THREE.Group(); wfG.position.set(-880,0,320); wfG.rotation.y=0.5; scene.add(wfG);
+  const wf1=boxMesh(40,48,3,'#ffc300',wfG,0,22,7); wf1.rotation.x=0.28;
+  const wf2=boxMesh(40,48,3,'#ffc300',wfG,0,22,-7); wf2.rotation.x=-0.28;
+  boxMesh(40,8,4,'#22252a',wfG,0,30,0,{noCast:true});
+  const bin=new THREE.Mesh(unitCyl, mat3('#2f6b4f')); bin.scale.set(17,40,17); bin.position.set(218,20,190); bin.castShadow=true; scene.add(bin);
+  const binLid=new THREE.Mesh(unitCyl, mat3('#245238')); binLid.scale.set(18,5,18); binLid.position.set(238,10,206); binLid.rotation.z=1.25; scene.add(binLid);
   /* station zone rings */
   env.zoneRings=[];
   for(let i=0;i<STATIONS.length;i++){
@@ -1615,6 +1752,7 @@ function render(){
     ENV.bubbles.forEach(b=>{ b.mesh.position.y=60+Math.abs(Math.sin(t*3+b.phase))*3; });
     if(ENV.basket) ENV.basket.position.y=102+Math.sin(t*1.6)*3;
     if(ENV.lampLight) ENV.lampLight.intensity=0.5+Math.sin(t*7.3)*0.03;
+    if(ENV.clockSec) ENV.clockSec.rotation.z=-((tickCount/60)%60)/60*Math.PI*2;
     const fa=agents[findFollowedIdx()];
     if(fa && ENV.beam){
       const s=STATIONS[fa.stage];
