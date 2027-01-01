@@ -32,6 +32,8 @@
   main{max-width:1520px;margin:0 auto;padding:12px 20px 28px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
   .stage-card{background:linear-gradient(180deg,#1a213f,#11162c);border:2px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 18px 40px rgba(0,0,0,.5)}
   canvas#game{width:100%;height:auto;display:block;border-radius:10px;background:#0b1024;border:2px solid #05070f;cursor:pointer}
+  .stage-card:fullscreen{background:#05070f;display:flex;flex-direction:column;justify-content:center;padding:10px;overflow:hidden}
+  .stage-card:fullscreen canvas#game{flex:1 1 auto;min-height:0;object-fit:contain}
   .hud{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
   .chip{background:#0a0e20;border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700}
   .chip b{color:var(--yellow);font-size:15px}
@@ -135,6 +137,7 @@
       <button id="btnNextBout">⏭ End round &amp; evolve</button>
       <button id="btnFast">🚀 Turbo Evo ×10 (blue only)</button>
       <button id="btnSound">🔊 Sound on</button>
+      <button id="btnFull">⛶ Full screen</button>
       <button id="btnReset" class="danger">↺ Reset AI to v1</button>
     </div>
 
@@ -142,7 +145,7 @@
       <b style="color:#facc15">🧬 Sit back and watch:</b> the blue AI hunts the big red 👑 BOSS, round after round, evolving each time.
       <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form (sloooowwww…)</span><span class="gene">🎨 New look every evolution</span><br>
       After each round, 6 mutant bodies secretly spar against a ghost replay of the boss's last round — the winner becomes the new AI.
-      The boss is just a boxer (bigger, stronger, more HP) and never evolves — but <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠.
+      The boss is just a boxer (bigger, stronger, more HP) and never evolves — but <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠. Press <kbd>F</kbd> or the ⛶ button for full screen.
     </p>
   </section>
 
@@ -2322,6 +2325,20 @@ document.getElementById('btnReset').addEventListener('click', ()=>{
   drawGraphs();
   startRound();
 });
+function toggleFullscreen(){
+  try{
+    if(document.fullscreenElement){ document.exitFullscreen(); }
+    else {
+      const el = document.querySelector('.stage-card');
+      if(el && el.requestFullscreen) el.requestFullscreen().catch(()=>{});
+    }
+  }catch(e){}
+}
+document.getElementById('btnFull').addEventListener('click', toggleFullscreen);
+document.addEventListener('fullscreenchange', ()=>{
+  const b = document.getElementById('btnFull');
+  if(b) b.textContent = document.fullscreenElement ? '🗗 Exit full screen' : '⛶ Full screen';
+});
 // (lineage panel is display-only — the one AI evolves on its own)
 canvas.addEventListener('pointerdown', (e)=>{
   const rect = canvas.getBoundingClientRect();
@@ -2350,6 +2367,7 @@ window.addEventListener('keydown', (e)=>{
   if(e.repeat) return;
   // spectate mode: no fighter controls — the AI fights alone
   if(k==='p') document.getElementById('btnPause').click();
+  if(k==='f') toggleFullscreen();
 });
 window.addEventListener('keyup', (e)=>{ keys[e.key.toLowerCase()]=false; });
 // (no touch fighting controls — spectate only)
