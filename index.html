@@ -145,7 +145,7 @@
       <b style="color:#facc15">🧬 Sit back and watch:</b> the blue AI hunts the big red 👑 BOSS, round after round, evolving each time.
       <span class="gene">🦒 Reach</span><span class="gene">👊 Fists</span><span class="gene">🦵 Legs</span><span class="gene">🛡️ Bulk</span><span class="gene">💥 Power</span><span class="gene">⚡ Speed</span><span class="gene">📏 Height</span><span class="gene">🦾 Grow an extra arm?!</span><span class="gene">🦾🦾 2 arms each side in monster form!</span><span class="gene">🦎 Skin + head change every evolution</span><span class="gene">🦵+ Grow an extra leg?!</span><span class="gene">👹 Monster form (sloooowwww…)</span><span class="gene">🎨 New look every evolution</span><br>
       After each round, 6 mutant bodies secretly spar against a ghost replay of the boss's last round — the winner becomes the new AI.
-      The boss is just a boxer (bigger, stronger, more HP) and never evolves — but <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠. Press <kbd>F</kbd> or the ⛶ button for full screen.
+      The boss is just a boxer (bigger, stronger, more HP) and never evolves — he <b>HUNTS the AI down</b> 👑, and <b>every time he LOSES he enters a new PHASE 👑</b>, growing tougher until <b>10,000 HP</b>! Only the blue AI evolves its body/brain. <b>Tip:</b> hit <b>Turbo Evo ×10</b> to fast-forward the blue AI's evolution (boss never evolves), and click either fighter to peek at its brain 🧠. Press <kbd>F</kbd> or the ⛶ button for full screen.
     </p>
   </section>
 
@@ -724,7 +724,7 @@ function createFighter(ind, corner){
     lastHitHandF:-99, lastHitHandB:-99, lastHitHandX:-99, lastHitHandY:-99, lastFloorHit:-99, lastHeadHit:-99,
     wasSwingF:false, wasSwingB:false,
     handSpeedF:0, handSpeedB:0, handTowardF:0, handTowardB:0,
-    punchF:0, punchB:0, punchCool:0,
+    punchF:0, punchB:0, punchCool:0, huntPh:0, huntT:0,
     lastDist:Infinity, predHeadVy:0,
     lastInputs:new Float32Array(IN), lastHidden:new Float32Array(HID), lastOutputs:new Float32Array(OUT),
   };
@@ -1472,6 +1472,50 @@ function stepBout(b){
   }
   return false;
 }
+/* 👑 BOSS HUNT CONTROLLER: the boss relentlessly chases the AI down,
+   shells up against incoming shots, then unloads jab/cross combos in range.
+   Aggression scales with boss phase. (Live bouts only — trial ghosts replay tape.) */
+function bossHuntOutputs(a, opp){
+  const o = new Float32Array(OUT).fill(-0.12);
+  const p = a.p;
+  const dx = opp.p.pelvis.x - p.pelvis.x;
+  const dist = Math.abs(dx);
+  const fwd = Math.sign(dx * a.facing) || 1;            // +1: AI in front of boss, -1: behind
+  const range = 58 + a.d.armTotal*0.55 + a.d.fistR;     // punch distance
+  const threat = handThreat(opp, a);
+  const threatened = threat.dist < 85 && threat.speed > 3;
+  a.huntT = (a.huntT||0) + 1;
+  const stride = (dir)=>{
+    a.huntPh = (a.huntPh||0) + 0.23;
+    const ph = a.huntPh;
+    o[1] = Math.sin(ph)*0.88*dir;
+    o[3] = Math.sin(ph+Math.PI)*0.88*dir;
+    o[2] = -0.35 + Math.max(0, Math.sin(ph+0.6))*1.55;
+    o[4] = -0.35 + Math.max(0, Math.sin(ph+Math.PI+0.6))*1.55;
+  };
+  if(threatened && dist < range + 30){
+    // shell up & back off — don't walk into the shot
+    o[5]=-0.55; o[6]=1.0; o[7]=-0.45; o[8]=1.0; o[9]=-0.5; o[0]=0.18;
+    stride(-fwd);
+    return o;
+  }
+  if(dist > range){
+    // 🏃 HUNT: chase the AI down (arms swing while chasing — tucked guard arms would flip the gait)
+    const dir = fwd;
+    stride(dir);
+    o[0] = 0.14*dir; o[9] = 0.45*dir;
+    o[5] = Math.sin(a.huntPh+Math.PI)*0.17*dir; o[7] = Math.sin(a.huntPh)*0.17*dir; o[6] = -0.2; o[8] = -0.2;
+    return o;
+  }
+  // 🥊 in range: guard + punch cycle, faster every phase
+  o[5]=-0.45; o[6]=0.80; o[7]=-0.35; o[8]=0.85; o[9]=0.1;
+  o[2]=-0.1; o[4]=-0.1;
+  const cd = Math.max(10, 30 - bossPhase*2);
+  const cyc = a.huntT % (cd*2);
+  if(cyc < 11){ o[5]=-0.98; o[6]=-0.62; o[0]=0.38; o[7]=-0.3; o[8]=0.9; }                    // jab
+  else if(cyc >= cd && cyc < cd+15){ o[7]=-1.0; o[8]=-0.62; o[0]=0.55; o[5]=-0.3; o[6]=0.9; } // cross
+  return o;
+}
 function controlFighter(a, opp, b){
   a.localTick++;
   const inp = computeInputs(a, opp);
@@ -1481,6 +1525,9 @@ function controlFighter(a, opp, b){
     // evolution-trial ghost: replays the boss's recorded round, muscle by muscle
     const t = a.ghostTape[Math.min(b.tick, a.ghostTape.length-1)];
     out = t ? new Float32Array(t) : new Float32Array(a.lastOutputs);
+    hid = new Float32Array(HID);
+  } else if(a.corner===0 && b.live && b.state==='fight'){
+    out = bossHuntOutputs(a, opp);   // 👑 boss hunts the AI (live bouts only)
     hid = new Float32Array(HID);
   } else {
     const r = evalBrain(a.ind.brain, inp);
